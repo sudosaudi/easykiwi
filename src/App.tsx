@@ -1,0 +1,430 @@
+import { useMemo, useState } from "react";
+
+import { ChoiceList } from "./components/ChoiceList";
+import { Notice, type NoticeTone } from "./components/Notice";
+import { ReceiverList } from "./components/ReceiverList";
+import { SearchForm } from "./components/SearchForm";
+import { describeAge, FRESHNESS_MS } from "./core/cache";
+import { buildTuningUrl } from "./core/kiwiUrl";
+import { parseRequest } from "./core/parse";
+import { getPreset, type Preset } from "./core/presets";
+import type { Region } from "./core/regions";
+import { selectReceivers } from "./core/select";
+import type { Mode, Receiver } from "./core/types";
+import { useLiveStatus } from "./hooks/useLiveStatus";
+import { useReceivers } from "./hooks/useReceivers";
+
+interface NoticeState {
+  tone: NoticeTone;
+  title: string;
+  body: string;
+  notes: string[];
+  suggestions: string[];
+}
+
+/** The modes a visitor can pick when they gave us a frequency but no mode. */
+const MODE_CHOICES: Mode[] = ["am", "usb", "lsb", "cw"];
+
+/** The mode choices, with the one that is usual on this band marked. */
+function modeChoices(suggested: Mode | null): Array<{ mode: Mode; suggested: boolean }> {
+  const ordered = suggested
+    ? [suggested, ...MODE_CHOICES.filter((mode) => mode !== suggested)]
+    : MODE_CHOICES;
+  return ordered.map((mode) => ({ mode, suggested: mode === suggested }));
+}
+
+function formatFrequency(frequencyKHz: number): string {
+  return `${(frequencyKHz / 1000).toFixed(3)} MHz`;
+}
+
+/** The time the directory says it generated its list, in plain words. */
+function describeFetchedAt(fetchedAt: string | null): string {
+  if (!fetchedAt) return "recently";
+  const parsed = Date.parse(fetchedAt);
+  if (Number.isNaN(parsed)) return "recently";
+  return new Date(parsed).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+export default function App() {
+  const directory = useReceivers();
+
+  const [preset, setPreset] = useState<Preset | null>(null);
+  const [custom, setCustom] = useState<{ frequencyKHz: number; mode: Mode } | null>(null);
+  const [preferQuiet, setPreferQuiet] = useState(false);
+  const [region, setRegion] = useState<Region | null>(null);
+  const [searchText, setSearchText] = useState("");
+  const [notice, setNotice] = useState<NoticeState | null>(null);
+  const [modePrompt, setModePrompt] = useState<{
+    frequencyKHz: number;
+    suggestedMode: Mode | null;
+  } | null>(null);
+
+  const frequencyKHz = custom?.frequencyKHz ?? preset?.frequencyKHz ?? null;
+  const mode = custom?.mode ?? preset?.mode ?? null;
+  const zoom = preset?.zoom ?? 10;
+  const extension = preset?.extension;
+
+  const usable = useMemo(
+    () =>
+      frequencyKHz === null
+        ? []
+        : selectReceivers(directory.receivers, frequencyKHz, { limit: 0 }),
+    [directory.receivers, frequencyKHz],
+  );
+
+  const ranked = useMemo(
+    () =>
+      frequencyKHz === null
+        ? []
+        : selectReceivers(directory.receivers, frequencyKHz, {
+            limit: 5,
+            preferQuiet,
+            region,
+          }),
+    [directory.receivers, frequencyKHz, preferQuiet, region],
+  );
+
+  const { statuses, attempted } = useLiveStatus(ranked.map((entry) => entry.receiver));
+
+  const buildUrl = (receiver: Receiver): string =>
+    buildTuningUrl(receiver, {
+      frequencyKHz: frequencyKHz ?? 0,
+      mode: mode ?? "usb",
+      zoom,
+      extension,
+    });
+
+  function resetToChoices() {
+    setPreset(null);
+    setCustom(null);
+    setModePrompt(null);
+    setNotice(null);
+    setPreferQuiet(false);
+    setRegion(null);
+    window.scrollTo({ top: 0 });
+  }
+
+  function choosePreset(next: Preset) {
+    setPreset(next);
+    setCustom(null);
+    setModePrompt(null);
+    setNotice(null);
+    setPreferQuiet(false);
+    setRegion(null);
+    window.scrollTo({ top: 0 });
+  }
+
+  function handleSearch(text: string) {
+    const parsed = parseRequest(text);
+    setNotice(null);
+    setModePrompt(null);
+
+    setPreferQuiet(parsed.preferQuiet);
+    setRegion(parsed.region);
+
+    if (parsed.presetId) {
+      const found = getPreset(parsed.presetId);
+      if (found) {
+        setPreset(found);
+        setCustom(null);
+        if (parsed.notes.length > 0) {
+          setNotice({
+            tone: "info",
+            title: "What we understood",
+            body: parsed.explanation,
+            notes: parsed.notes,
+            suggestions: [],
+          });
+        }
+        window.scrollTo({ top: 0 });
+        return;
+      }
+    }
+
+    if (parsed.frequencyKHz !== null) {
+      if (parsed.mode) {
+        setCustom({ frequencyKHz: parsed.frequencyKHz, mode: parsed.mode });
+        setPreset(null);
+        window.scrollTo({ top: 0 });
+        return;
+      }
+      setModePrompt({
+        frequencyKHz: parsed.frequencyKHz,
+        suggestedMode: parsed.suggestedMode,
+      });
+      setPreset(null);
+      setCustom(null);
+      return;
+    }
+
+    setPreset(null);
+    setCustom(null);
+    setNotice({
+      tone: "warning",
+      title: "We did not understand that",
+      body: parsed.explanation,
+      notes: parsed.notes,
+      suggestions: parsed.suggestions,
+    });
+  }
+
+  function handleListen(receiver: Receiver) {
+    const url = buildUrl(receiver);
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  const directoryNotice = (() => {
+    if (directory.state === "loading" && directory.receivers.length === 0) {
+      return <Notice tone="info" title="Loading the list of public receivers..." />;
+    }
+    if (directory.state === "error") {
+      return (
+        <Notice
+          tone="error"
+          title="We could not reach the receiver directory"
+          action={
+            <button type="button" className="btn" onClick={directory.retry}>
+              Try again
+            </button>
+          }
+        >
+          <p>
+            {directory.error ??
+              "The public list of receivers is not answering right now, so we cannot show you one."}
+          </p>
+          <p>
+            Nothing is wrong with your setup - the service that lists the receivers is the part
+            that is down. Please try again in a moment.
+          </p>
+        </Notice>
+      );
+    }
+    if (directory.stale) {
+      const old = directory.ageMs !== null && directory.ageMs >= FRESHNESS_MS;
+      return (
+        <Notice
+          tone="warning"
+          title={
+            old
+              ? "This is an older copy of the receiver list"
+              : "We could not check for a newer list of receivers"
+          }
+          action={
+            <button type="button" className="btn" onClick={directory.retry}>
+              Try again
+            </button>
+          }
+        >
+          <p>
+            {old
+              ? "We could not reach the receiver directory, so we are showing the copy we saved "
+              : "The directory did not answer, so we are still showing the copy we saved "}
+            {directory.ageMs !== null ? describeAge(directory.ageMs) : "earlier"}. The receivers
+            listed may have changed.
+          </p>
+          {directory.error ? <p className="muted">{directory.error}</p> : null}
+        </Notice>
+      );
+    }
+    return null;
+  })();
+
+  const selectionSummary = preset ?? null;
+
+  return (
+    <div className="app">
+      <header className="site-header">
+        <p className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            🥝
+          </span>
+          EasyKiwi
+        </p>
+        <p className="tagline">Find a radio to listen to. It opens already tuned.</p>
+        {directory.state === "ready" && !directory.stale ? (
+          <p className="muted small">
+            {directory.receivers.length.toLocaleString()} public receivers in the directory,
+            updated {describeFetchedAt(directory.fetchedAt)}.
+            {directory.skipped > 0 ? ` ${directory.skipped} records were unusable.` : ""}
+          </p>
+        ) : null}
+      </header>
+
+      <main>
+        {directoryNotice}
+
+        {modePrompt !== null ? (
+          <Notice tone="info" title="Which mode do you want?">
+            <p>
+              We read <strong>{formatFrequency(modePrompt.frequencyKHz)}</strong> from your
+              request, but not the mode. Pick the one that sounds right - you can change it on
+              the receiver&apos;s own page afterwards.
+            </p>
+            <p className="chip-row">
+              {modeChoices(modePrompt.suggestedMode).map((choice) => (
+                <button
+                  key={choice.mode}
+                  type="button"
+                  className="chip chip-button"
+                  onClick={() => {
+                    setCustom({
+                      frequencyKHz: modePrompt.frequencyKHz,
+                      mode: choice.mode,
+                    });
+                    setModePrompt(null);
+                  }}
+                >
+                  {choice.mode.toUpperCase()}
+                  {choice.suggested ? " (usual here)" : ""}
+                </button>
+              ))}
+            </p>
+            <p className="muted small">
+              AM is what shortwave broadcasters use. USB and LSB are for talking. CW is morse
+              code.
+            </p>
+          </Notice>
+        ) : null}
+
+        {notice ? (
+          <Notice tone={notice.tone} title={notice.title}>
+            <p>{notice.body}</p>
+            {notice.notes.map((note) => (
+              <p key={note} className="muted">
+                {note}
+              </p>
+            ))}
+            {notice.suggestions.length > 0 ? (
+              <p className="chip-row">
+                {notice.suggestions.map((suggestion) => (
+                  <span key={suggestion} className="chip chip-quiet">
+                    {suggestion}
+                  </span>
+                ))}
+              </p>
+            ) : null}
+          </Notice>
+        ) : null}
+
+        {frequencyKHz === null ? (
+          <ChoiceList
+            onChoose={choosePreset}
+            onSearch={handleSearch}
+            searchText={searchText}
+            onSearchTextChange={setSearchText}
+          />
+        ) : (
+          <section className="selection" aria-labelledby="selection-heading">
+            <button type="button" className="btn btn-link" onClick={resetToChoices}>
+              ← Choose something else
+            </button>
+
+            <SearchForm
+              searchText={searchText}
+              onSearchTextChange={setSearchText}
+              onSearch={handleSearch}
+            />
+
+            <h1 id="selection-heading">
+              {selectionSummary ? selectionSummary.title : formatFrequency(frequencyKHz)}
+            </h1>
+
+            <p className="chip-row">
+              <span className="chip">{formatFrequency(frequencyKHz)}</span>
+              <span className="chip chip-quiet">{mode?.toUpperCase()}</span>
+              {preset ? <span className="chip chip-quiet">{preset.bandLabel}</span> : null}
+              {preferQuiet ? <span className="chip chip-quiet">quiet receivers</span> : null}
+              {region ? <span className="chip chip-quiet">{region.label}</span> : null}
+            </p>
+
+            {preset ? (
+              <>
+                <p className="lede">{preset.summary}</p>
+                <details className="explain">
+                  <summary>What you will hear</summary>
+                  <div className="explain-body">
+                    <p>{preset.whatYouHear}</p>
+                    <p>
+                      <strong>Why {preset.mode.toUpperCase()}:</strong> {preset.whyThisMode}
+                    </p>
+                    <p>
+                      <strong>Good to know:</strong> {preset.goodToKnow}
+                    </p>
+                    {preset.learnMore ? (
+                      <p>
+                        <a
+                          href={preset.learnMore.href}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                        >
+                          {preset.learnMore.label}
+                        </a>
+                      </p>
+                    ) : null}
+                  </div>
+                </details>
+              </>
+            ) : (
+              <p className="lede">
+                We will open a receiver tuned to {formatFrequency(frequencyKHz)} in{" "}
+                {mode?.toUpperCase()} mode.
+              </p>
+            )}
+
+            <h2 className="section-heading">Receivers that can hear this</h2>
+
+            {directory.state === "loading" && directory.receivers.length === 0 ? (
+              <Notice tone="info" title="Loading the list of public receivers..." />
+            ) : ranked.length === 0 ? (
+              <Notice tone="warning" title="No receiver to offer right now">
+                {usable.length === 0 ? (
+                  <p>
+                    None of the {directory.receivers.length.toLocaleString()} receivers in the
+                    directory covers {formatFrequency(frequencyKHz)} with a free slot. That is
+                    unusual - try a different band, or try again later.
+                  </p>
+                ) : (
+                  <p>
+                    {usable.length} receivers cover {formatFrequency(frequencyKHz)}, but none of
+                    them publishes a location in {region?.label}. Try without the region, or
+                    choose something else.
+                  </p>
+                )}
+              </Notice>
+            ) : (
+              <>
+                <ReceiverList
+                  ranked={ranked}
+                  statuses={statuses}
+                  attempted={attempted}
+                  buildUrl={buildUrl}
+                  onListen={handleListen}
+                />
+                <p className="muted small">
+                  {usable.length.toLocaleString()} receivers in the directory cover this
+                  frequency. We show the {ranked.length} best ones. Press <strong>Listen</strong>{" "}
+                  to open the receiver&apos;s own page in a new tab, already tuned.
+                </p>
+              </>
+            )}
+          </section>
+        )}
+      </main>
+
+      <footer className="site-footer">
+        <p>
+          EasyKiwi only picks a receiver and opens it. The audio, the waterfall and the controls
+          belong to the KiwiSDR receiver, run by volunteers around the world - please treat them
+          kindly.
+        </p>
+        <p className="muted small">
+          Receiver list from the public KiwiSDR directory. Availability shown is what the
+          directory and the receiver itself reported; it can change at any moment.
+        </p>
+      </footer>
+    </div>
+  );
+}

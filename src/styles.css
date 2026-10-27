@@ -1,0 +1,532 @@
+/*
+ * EasyKiwi styles.
+ *
+ * One stylesheet, plain CSS, a handful of custom properties for colour and
+ * spacing. The whole interface is a single column of calm surfaces: the
+ * beginner's attention should be on the choice and the button, not on the
+ * decoration.
+ */
+
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-sunk: #f1efe9;
+  --ink: #1b1a17;
+  --ink-soft: #55524b;
+  --ink-faint: #7b776e;
+  --line: #e3dfd5;
+  --accent: #0f5f58;
+  --accent-strong: #0a423d;
+  --accent-soft: #e7f0ee;
+  --warn: #7d4a00;
+  --warn-soft: #fbf2e3;
+  --error: #8f221c;
+  --error-soft: #fbeceb;
+  --ok: #1f5d3a;
+  --ok-soft: #e7f1ea;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 2px rgba(27, 26, 23, 0.05), 0 8px 20px rgba(27, 26, 23, 0.05);
+
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, "Noto Sans", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: clamp(1.65rem, 1.2rem + 2vw, 2.15rem);
+  font-weight: 700;
+}
+
+h2 {
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+h3 {
+  font-size: 1.02rem;
+  font-weight: 650;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+a:hover {
+  color: var(--accent-strong);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.app {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4rem;
+}
+
+/* ---------------------------------------------------------------- header */
+
+.site-header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1rem;
+  margin-bottom: 1.75rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.brand-mark {
+  font-size: 1.2rem;
+}
+
+.tagline {
+  color: var(--ink-soft);
+  margin-top: 0.2rem;
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+/* ------------------------------------------------------------------ hero */
+
+.hero {
+  margin-bottom: 2.25rem;
+}
+
+.hero-lead {
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+  max-width: 44rem;
+  margin-top: 0.6rem;
+}
+
+/* ---------------------------------------------------------------- search */
+
+.search {
+  margin-top: 1.4rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem 1.1rem;
+  box-shadow: var(--shadow);
+}
+
+.search-label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+
+.search-row {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.search-row input {
+  flex: 1 1 16rem;
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunk);
+  color: inherit;
+}
+
+.search-row input:focus {
+  background: var(--surface);
+}
+
+.search-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  align-items: center;
+}
+
+/* --------------------------------------------------------------- buttons */
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.btn:hover {
+  background: var(--surface-sunk);
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  color: var(--accent);
+  padding: 0.25rem 0;
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+.btn-link:hover {
+  background: none;
+  color: var(--accent-strong);
+}
+
+/* ----------------------------------------------------------------- chips */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip-quiet {
+  background: var(--surface-sunk);
+  color: var(--ink-soft);
+}
+
+.chip-button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 500;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.chip-button:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-color: var(--accent-soft);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.status {
+  background: var(--surface-sunk);
+  color: var(--ink-soft);
+}
+
+.status-confirmed {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.status-busy {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.status-offline {
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+/* ---------------------------------------------------------------- groups */
+
+.group {
+  margin-bottom: 2rem;
+}
+
+.group-blurb {
+  color: var(--ink-soft);
+  margin: 0.25rem 0 0.9rem;
+}
+
+.card-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+}
+
+/* ----------------------------------------------------------------- cards */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  box-shadow: var(--shadow);
+}
+
+.card-summary {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.card .btn {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+/* --------------------------------------------------------------- explain */
+
+.explain {
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
+}
+
+.explain summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+  font-size: 0.92rem;
+}
+
+.explain summary:hover {
+  color: var(--accent-strong);
+}
+
+.explain-body {
+  color: var(--ink-soft);
+  font-size: 0.93rem;
+  padding-top: 0.5rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* -------------------------------------------------------------- selection */
+
+.selection h1 {
+  margin: 0.5rem 0 0.75rem;
+}
+
+.lede {
+  color: var(--ink-soft);
+  font-size: 1.02rem;
+  max-width: 44rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.section-heading {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.05rem;
+}
+
+/* -------------------------------------------------------------- receivers */
+
+.receivers {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.receiver {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+  box-shadow: var(--shadow);
+}
+
+.receiver-main {
+  min-width: 0;
+}
+
+.receiver-name {
+  overflow-wrap: anywhere;
+}
+
+.receiver-location {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  margin: 0.15rem 0 0.4rem;
+}
+
+/* --------------------------------------------------------------- notices */
+
+.notice {
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 0.9rem 1rem;
+  margin: 1rem 0;
+}
+
+.notice-info {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.notice-warning {
+  border-left-color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.notice-error {
+  border-left-color: var(--error);
+  background: var(--error-soft);
+}
+
+.notice-title {
+  font-weight: 650;
+}
+
+.notice-body {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  margin-top: 0.4rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.notice-action {
+  margin-top: 0.75rem;
+}
+
+/* ---------------------------------------------------------------- footer */
+
+.site-footer {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* ------------------------------------------------------------ utilities */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------- mobile */
+
+@media (max-width: 40rem) {
+  .app {
+    padding: 1.1rem 1rem 3rem;
+  }
+
+  .card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .receiver {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .receiver .btn {
+    width: 100%;
+  }
+
+  .card .btn {
+    width: 100%;
+  }
+
+  .search-row .btn {
+    width: 100%;
+  }
+}

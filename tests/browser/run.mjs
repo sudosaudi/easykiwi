@@ -1,0 +1,459 @@
+#!/usr/bin/env node
+/**
+ * The browser test.
+ *
+ * It drives a real Chrome over the DevTools Protocol against the built
+ * application and walks the journey a visitor takes:
+ *
+ *   land on the page -> pick a listening choice -> see the receivers ->
+ *   press Listen -> the correct tuned address opens in a new tab
+ *
+ * It also checks the states that are easy to get wrong: an answer we did not
+ * understand, a frequency with no mode, a directory that is down, and a
+ * directory that is down but where we have a saved copy.
+ *
+ * The receiver list is a fixed fixture, injected into the browser, so the
+ * test never depends on what the upstream directory is doing at the time.
+ *
+ *   npm run test:browser
+ */
+
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { launchChrome, sleep } from "../../scripts/lib/cdp.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, "../..");
+const BASE = process.env.BASE_URL ?? "http://127.0.0.1:4173";
+const PREVIEW_PORT = 4173;
+
+const FIXTURE = JSON.parse(readFileSync(resolve(HERE, "../fixtures/directory.json"), "utf8"));
+
+/** The status document a real receiver publishes. */
+const STATUS_DOCUMENT = [
+  "status=active",
+  "offline=no",
+  "name=Testville Amateur Radio Club",
+  "users=0",
+  "users_max=8",
+  "ext_api=4",
+  "snr=41,37",
+  "ant_connected=1",
+  "uptime=900000",
+  "",
+].join("\n");
+
+const results = [];
+
+function check(name, pass, detail = "") {
+  results.push({ name, pass });
+  console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  - ${detail}` : ""}`);
+}
+
+async function main() {
+  // ------------------------------------------------------------ build + serve
+  if (!existsSync(resolve(ROOT, "dist/index.html"))) {
+    console.log("No build found, building first...");
+    await run("npx", ["vite", "build"], ROOT);
+  }
+
+  const preview = spawn(
+    "npx",
+    ["vite", "preview", "--port", String(PREVIEW_PORT), "--strictPort", "--host", "127.0.0.1"],
+    { cwd: ROOT, stdio: "ignore" },
+  );
+  await waitForServer(BASE);
+
+  const { process: chrome, cdp } = await launchChrome({ port: 9446 });
+
+  // ------------------------------------------------------------- interception
+  // "ok"  - the directory answers with the fixture
+  // "fail" - the directory is down
+  let directoryMode = "ok";
+  await cdp.send("Fetch.enable", {
+    patterns: [
+      { urlPattern: "*cdn.aethersdr.com/kiwi.json*", requestStage: "Request" },
+      { urlPattern: "*://test-*.example:8073/status*", requestStage: "Request" },
+    ],
+  });
+  cdp.on("Fetch.requestPaused", async (params) => {
+    const url = String(params.request?.url ?? "");
+    if (process.env.EASYKIWI_DEBUG) console.log(`  [intercept] ${url}`);
+    let body;
+    let status = 200;
+
+    if (url.includes("/status")) {
+      body = STATUS_DOCUMENT;
+    } else if (directoryMode === "fail") {
+      status = 502;
+      body = JSON.stringify({ error: "The directory is unavailable." });
+    } else {
+      body = JSON.stringify(FIXTURE);
+    }
+
+    try {
+      await cdp.send("Fetch.fulfillRequest", {
+        requestId: params.requestId,
+        responseCode: status,
+        responseHeaders: [
+          { name: "Content-Type", value: "application/json; charset=utf-8" },
+          { name: "Access-Control-Allow-Origin", value: "*" },
+        ],
+        body: Buffer.from(body).toString("base64"),
+      });
+    } catch {
+      /* the request may have raced a navigation - nothing to do */
+    }
+  });
+
+  try {
+    // --------------------------------------------------------------- landing
+    await cdp.send("Page.navigate", { url: BASE });
+    await waitFor(cdp, `document.querySelector('#hero-heading') !== null`, 30_000);
+
+    const hero = await cdp.eval(
+      `document.querySelector('#hero-heading')?.textContent?.trim() ?? ''`,
+    );
+    check("the page asks what you would like to listen to", hero === "What would you like to listen to?", hero);
+
+    const cards = await cdp.eval(`document.querySelectorAll('.card').length`);
+    check("the listening choices are offered", cards >= 5, `${cards} choices`);
+
+    const lead = await cdp.eval(
+      `document.querySelector('.hero-lead')?.textContent?.replace(/\\s+/g,' ').trim() ?? ''`,
+    );
+    check(
+      "the page says what EasyKiwi does",
+      /opens it already tuned/i.test(lead),
+      lead.slice(0, 90),
+    );
+
+    // ------------------------------------------------------- pick a choice
+    await cdp.eval(`
+      (() => {
+        const card = [...document.querySelectorAll('.card')].find((c) => c.textContent.includes('20 m amateur band'));
+        if (!card) return 'NO CARD';
+        const button = [...card.querySelectorAll('button')].find((b) => b.textContent.includes('Find a receiver'));
+        if (!button) return 'NO BUTTON';
+        button.click();
+        return 'clicked';
+      })()
+    `);
+    await waitFor(cdp, `document.querySelector('#selection-heading') !== null`, 15_000);
+
+    const selection = await cdp.eval(
+      `document.querySelector('#selection-heading')?.textContent?.trim() ?? ''`,
+    );
+    check("choosing a choice shows what was chosen", selection.includes("20 m"), selection);
+
+    const chips = await cdp.eval(
+      `document.querySelector('section[aria-labelledby="selection-heading"] .chip-row')?.textContent?.replace(/\\s+/g,' ').trim() ?? ''`,
+    );
+    check(
+      "the frequency and mode are shown",
+      chips.includes("14.200 MHz") && chips.includes("USB"),
+      chips.slice(0, 80),
+    );
+
+    // ------------------------------------------------------- the receivers
+    await waitFor(cdp, `document.querySelectorAll('.receiver').length > 0`, 15_000);
+    const rows = await cdp.eval(`document.querySelectorAll('.receiver').length`);
+    check("receivers are listed", rows >= 1, `${rows} receivers`);
+
+    const names = await cdp.eval(
+      `[...document.querySelectorAll('.receiver-name')].map((n) => n.textContent.trim()).join(' | ')`,
+    );
+    check(
+      "only receivers that can serve the request are listed",
+      names.includes("Testville Amateur Radio Club") &&
+        !names.includes("Busy Receiver") &&
+        !names.includes("Flagged Receiver") &&
+        !names.includes("Broken Antenna") &&
+        !names.includes("VHF Only Receiver"),
+      names,
+    );
+
+    const statuses = await cdp.eval(
+      `[...document.querySelectorAll('.status')].map((n) => n.textContent.trim()).join(' | ')`,
+    );
+    check(
+      "the status of each receiver is stated honestly",
+      statuses.includes("Confirmed available") && statuses.includes("Reported online"),
+      statuses,
+    );
+
+    // ---------------------------------------------------------- press Listen
+    await cdp.eval(`
+      window.__opened = [];
+      window.open = (url) => { window.__opened.push(url); return null; };
+      true
+    `);
+    await cdp.eval(`
+      (() => {
+        const row = document.querySelector('.receiver');
+        const button = row ? row.querySelector('button') : null;
+        if (!button) return 'NO BUTTON';
+        button.click();
+        return 'clicked';
+      })()
+    `);
+    await sleep(700);
+
+    const opened = JSON.parse(await cdp.eval(`JSON.stringify(window.__opened ?? [])`));
+    const url = opened[0] ?? "";
+    check(
+      "Listen opens the receiver already tuned",
+      /^http:\/\/test-one\.example:8073\/\?f=14200usbz10(&sp)?$/.test(url),
+      url,
+    );
+
+    // ------------------------------------------------------ search: nonsense
+    await cdp.eval(`
+      (() => {
+        const input = document.querySelector('#search-input');
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, 'make me a sandwich');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.closest('form').requestSubmit();
+        return true;
+      })()
+    `);
+    await sleep(800);
+
+    const nonsense = await cdp.eval(
+      `document.querySelector('.notice-warning .notice-title')?.textContent?.trim() ?? ''`,
+    );
+    check(
+      "a request we do not understand is not turned into a choice",
+      nonsense.includes("did not understand"),
+      nonsense,
+    );
+
+    const noSelection = await cdp.eval(`document.querySelector('#selection-heading') === null`);
+    check("no receiver list is shown for a request we did not understand", noSelection === true);
+
+    // ------------------------------------------------------ search: a band
+    await cdp.eval(`
+      (() => {
+        const input = document.querySelector('#search-input');
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, '20 metres');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.closest('form').requestSubmit();
+        return true;
+      })()
+    `);
+    await sleep(900);
+    const afterBand = await cdp.eval(
+      `document.querySelector('#selection-heading')?.textContent?.trim() ?? ''`,
+    );
+    check("a band written in words is understood", afterBand.includes("20 m"), afterBand);
+
+    // ------------------------------------------ search: a frequency, no mode
+    await cdp.eval(`
+      (() => {
+        const input = document.querySelector('#search-input');
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, '5.9 MHz');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.closest('form').requestSubmit();
+        return true;
+      })()
+    `);
+    await sleep(900);
+    const modePrompt = await cdp.eval(
+      `document.querySelector('.notice-info .notice-title')?.textContent?.trim() ?? ''`,
+    );
+    check("a frequency without a mode asks which mode to use", modePrompt.includes("mode"), modePrompt);
+
+    await cdp.eval(`
+      (() => {
+        const button = [...document.querySelectorAll('.chip-button')].find((b) => b.textContent.trim() === 'AM');
+        if (!button) return 'NO BUTTON';
+        button.click();
+        return 'clicked';
+      })()
+    `);
+    await sleep(900);
+    const afterMode = await cdp.eval(
+      `document.querySelector('section[aria-labelledby="selection-heading"] .chip-row')?.textContent?.replace(/\\s+/g,' ').trim() ?? ''`,
+    );
+    check(
+      "the chosen mode is used",
+      afterMode.includes("5.900 MHz") && afterMode.includes("AM"),
+      afterMode.slice(0, 80),
+    );
+
+    // ------------------------------------------------ a request for quiet
+    await cdp.eval(`
+      (() => {
+        const input = document.querySelector('#search-input');
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, 'a quiet receiver');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.closest('form').requestSubmit();
+        return true;
+      })()
+    `);
+    await sleep(900);
+    const quietChips = await cdp.eval(
+      `document.querySelector('section[aria-labelledby="selection-heading"] .chip-row')?.textContent?.replace(/\\s+/g,' ').trim() ?? ''`,
+    );
+    check(
+      "a request for a quiet receiver is understood and shown",
+      quietChips.includes("quiet receivers"),
+      quietChips.slice(0, 90),
+    );
+
+    const quietNote = await cdp.eval(
+      `document.querySelector('.notice-info .notice-body')?.textContent?.replace(/\\s+/g,' ').trim() ?? ''`,
+    );
+    check(
+      "the visitor is told which band we chose for them",
+      /did not name a band/i.test(quietNote),
+      quietNote.slice(0, 90),
+    );
+
+    // -------------------------------------------------- the directory is down
+    directoryMode = "fail";
+    await cdp.send("Page.navigate", { url: BASE });
+    await waitFor(cdp, `document.querySelector('.notice-error, .notice-warning') !== null`, 30_000);
+
+    const outage = await cdp.eval(
+      `document.querySelector('.notice-error .notice-title, .notice-warning .notice-title')?.textContent?.trim() ?? ''`,
+    );
+    check(
+      "a directory that is down is never mistaken for an empty result",
+      outage.includes("could not reach") || outage.includes("newer list"),
+      outage,
+    );
+
+    // The saved copy must still be usable while the directory is down.
+    await cdp.eval(`
+      (() => {
+        const card = [...document.querySelectorAll('.card')].find((c) => c.textContent.includes('20 m amateur band'));
+        const button = card ? [...card.querySelectorAll('button')].find((b) => b.textContent.includes('Find a receiver')) : null;
+        if (!button) return 'NO BUTTON';
+        button.click();
+        return 'clicked';
+      })()
+    `);
+    await waitFor(cdp, `document.querySelectorAll('.receiver').length > 0`, 15_000);
+    const outageRows = await cdp.eval(`document.querySelectorAll('.receiver').length`);
+    check("the saved copy is still usable while the directory is down", outageRows >= 1, `${outageRows} rows`);
+
+    // --------------------------------------- the directory is down, no cache
+    await cdp.eval(`window.localStorage.clear(); true`);
+    await cdp.send("Page.navigate", { url: BASE });
+    await waitFor(cdp, `document.querySelector('.notice-error') !== null`, 30_000);
+    const noCache = await cdp.eval(
+      `document.querySelector('.notice-error .notice-title')?.textContent?.trim() ?? ''`,
+    );
+    check("without a saved copy the failure is stated plainly", noCache.includes("could not reach"), noCache);
+
+    const noCacheRows = await cdp.eval(`document.querySelectorAll('.receiver').length`);
+    check("without a saved copy there are no receivers to show", noCacheRows === 0, `${noCacheRows} rows`);
+
+    const retry = await cdp.eval(
+      `[...document.querySelectorAll('button')].some((b) => b.textContent.includes('Try again'))`,
+    );
+    check("the visitor is offered another try", retry === true);
+
+    // ------------------------------------------------------------- mobile
+    directoryMode = "ok";
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await cdp.send("Page.navigate", { url: BASE });
+    await waitFor(cdp, `document.querySelectorAll('.card').length > 0`, 30_000);
+
+    const overflow = await cdp.eval(
+      `document.documentElement.scrollWidth - document.documentElement.clientWidth`,
+    );
+    check("there is no sideways scrolling on a phone", overflow <= 1, `${overflow}px`);
+
+    const tapSize = await cdp.eval(
+      `(() => {
+        const button = document.querySelector('.card .btn');
+        if (!button) return 0;
+        const rect = button.getBoundingClientRect();
+        return Math.round(rect.height);
+      })()`,
+    );
+    check("the buttons are big enough to press", tapSize >= 40, `${tapSize}px tall`);
+
+    // ---------------------------------------------------------- console log
+    const errors = cdp.events
+      .filter(
+        (event) =>
+          (event.method === "Runtime.consoleAPICalled" &&
+            event.params.type === "error") ||
+          (event.method === "Log.entryAdded" && event.params.entry.level === "error"),
+      )
+      .map((event) =>
+        event.method === "Log.entryAdded"
+          ? String(event.params.entry.text)
+          : (event.params.args ?? [])
+              .map((arg) => arg.value ?? arg.description)
+              .join(" "),
+      )
+      .filter((text) => !/Failed to load resource/i.test(text));
+
+    check("nothing was logged as an error", errors.length === 0, errors.slice(0, 2).join(" | "));
+  } finally {
+    chrome.kill("SIGKILL");
+    preview.kill("SIGKILL");
+  }
+
+  const failed = results.filter((result) => !result.pass);
+  console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+  process.exit(failed.length === 0 ? 0 : 1);
+}
+
+function run(command, args, cwd) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn(command, args, { cwd, stdio: "inherit" });
+    child.on("error", rejectPromise);
+    child.on("exit", (code) =>
+      code === 0 ? resolvePromise() : rejectPromise(new Error(`${command} exited with ${code}`)),
+    );
+  });
+}
+
+async function waitForServer(url) {
+  for (let attempt = 0; attempt < 80; attempt += 1) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await sleep(250);
+  }
+  throw new Error(`The preview server never answered at ${url}`);
+}
+
+/** Wait until an expression in the page is true. */
+async function waitFor(cdp, expression, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      if (await cdp.eval(`Boolean(${expression})`)) return true;
+    } catch {
+      /* the page may be navigating */
+    }
+    await sleep(250);
+  }
+  throw new Error(`Timed out waiting for: ${expression}`);
+}
+
+main().catch((error) => {
+  console.error("BROWSER TEST ERROR:", error);
+  process.exit(2);
+});

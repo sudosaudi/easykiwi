@@ -73,20 +73,22 @@ export function useReceivers(): ReceiversResult {
       const download = await fetchDirectory();
       const normalised = normalizeDirectory(download.payload);
 
-      // Only replace what we are showing when the download is actually usable.
-      if (normalised.receivers.length > 0) {
-        writeCache(storage, download.payload, download.receivedAt);
-        setReceivers(normalised.receivers);
-        setFetchedAt(normalised.fetchedAt);
-        setSkipped(normalised.skipped);
-        setAgeMs(cacheAgeMs({ savedAt: download.receivedAt, payload: download.payload }, download.receivedAt));
-        setStale(false);
-        setState("ready");
-        setError(null);
-      } else if (!cached) {
-        setState("error");
-        setError("The receiver directory came back empty, so there is nothing to show.");
+      if (normalised.receivers.length === 0) {
+        // An empty document is a failed download, not an empty directory.
+        throw new Error("The receiver directory came back with no receivers in it.");
       }
+
+      // Only replace what we are showing when the download is actually usable.
+      writeCache(storage, download.payload, download.receivedAt);
+      setReceivers(normalised.receivers);
+      setFetchedAt(normalised.fetchedAt);
+      setSkipped(normalised.skipped);
+      setAgeMs(
+        cacheAgeMs({ savedAt: download.receivedAt, payload: download.payload }, download.receivedAt),
+      );
+      setStale(false);
+      setState("ready");
+      setError(null);
     } catch (cause) {
       const message =
         cause instanceof Error ? cause.message : "The receiver directory could not be reached.";

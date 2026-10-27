@@ -21,6 +21,8 @@ describe("readFrequency", () => {
   it("does not read a band name as a frequency", () => {
     expect(readFrequency("20m")).toBeNull();
     expect(readFrequency("40 m")).toBeNull();
+    expect(readFrequency("20 metres")).toBeNull();
+    expect(readFrequency("the 80 metre band")).toBeNull();
   });
 
   it("finds nothing in text without a number", () => {
@@ -51,6 +53,11 @@ describe("parseRequest", () => {
   it("understands a request for shortwave broadcasts", () => {
     expect(parseRequest("shortwave broadcasts").presetId).toBe("am-shortwave");
     expect(parseRequest("am broadcast").presetId).toBe("am-shortwave");
+  });
+
+  it("reads the word shortwave on its own as the broadcast band", () => {
+    expect(parseRequest("shortwave").presetId).toBe("am-shortwave");
+    expect(parseRequest("shortwave radio").presetId).toBe("am-shortwave");
   });
 
   it("understands a request for a time signal", () => {

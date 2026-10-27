@@ -86,9 +86,9 @@ export function readFrequency(text: string): number | null {
   const match = /(\d+(?:[.,]\d+)?)\s*(khz|kilohertz|mhz|megahertz|hz)?/.exec(text);
   if (!match) return null;
 
-  // A number immediately followed by "m" is a band name, not a frequency.
-  const after = text.slice(match.index + match[0].length, match.index + match[0].length + 2);
-  if (!match[2] && /^\s*m\b/i.test(after)) return null;
+  // A number followed by "m" or "metres" is a band name, not a frequency.
+  const after = text.slice(match.index + match[0].length, match.index + match[0].length + 8);
+  if (!match[2] && /^\s*(m\b|met(?:er|re)s?\b)/i.test(after)) return null;
 
   const value = Number.parseFloat((match[1] ?? "").replace(",", "."));
   if (!Number.isFinite(value)) return null;
@@ -128,7 +128,8 @@ const PHRASE_PRESETS: Array<{ pattern: RegExp; presetId: string; note?: string }
     pattern: /\bshortwave broadcast\b|\bshortwave broadcasts\b|\bam broadcast\b|\bbroadcasts?\b/,
     presetId: "am-shortwave",
   },
-  { pattern: /\bamateur\b|\bham radio\b|\bshortwave radio\b/, presetId: "20m" },
+  { pattern: /\bamateur\b|\bham radio\b/, presetId: "20m" },
+  { pattern: /\bshortwave\b/, presetId: "am-shortwave" },
 ];
 
 /**

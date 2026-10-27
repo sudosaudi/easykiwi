@@ -388,6 +388,71 @@ async function main() {
     );
     check("the buttons are big enough to press", tapSize >= 40, `${tapSize}px tall`);
 
+    // ------------------------------------------------------- accessibility
+    await cdp.send("Emulation.clearDeviceMetricsOverride");
+    await cdp.send("Page.navigate", { url: BASE });
+    await waitFor(cdp, `document.querySelectorAll('.card').length > 0`, 30_000);
+
+    const structure = await cdp.eval(`(() => {
+      const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
+      const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
+      const namelessButtons = [...document.querySelectorAll('button')].filter(
+        (b) => !(b.textContent || '').trim() && !b.getAttribute('aria-label'),
+      ).length;
+      const headings = [...document.querySelectorAll('h1,h2,h3,h4')].map((h) => Number(h.tagName[1]));
+      let skipped = 0;
+      for (let i = 1; i < headings.length; i += 1) {
+        if (headings[i] - headings[i - 1] > 1) skipped += 1;
+      }
+      return JSON.stringify({
+        duplicates: [...new Set(duplicates)],
+        namelessButtons,
+        h1Count: document.querySelectorAll('h1').length,
+        skippedLevels: skipped,
+        firstHeading: headings[0] ?? null,
+      });
+    })()`);
+    const structureData = JSON.parse(structure);
+    check("there are no duplicate element ids", structureData.duplicates.length === 0, structureData.duplicates.join(", "));
+    check("every button has a name", structureData.namelessButtons === 0, `${structureData.namelessButtons} nameless`);
+    check("the page has one main heading", structureData.h1Count === 1, `${structureData.h1Count} h1`);
+    check("the headings are in order", structureData.skippedLevels === 0, `${structureData.skippedLevels} skipped levels`);
+
+    // The search box has to be reachable and usable from the keyboard.
+    const keyboard = await cdp.eval(`(async () => {
+      const input = document.getElementById('search-input');
+      if (!input) return 'NO INPUT';
+      input.focus();
+      const focused = document.activeElement === input;
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(input, '40m');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.closest('form').requestSubmit();
+      await new Promise((r) => setTimeout(r, 900));
+      const heading = document.querySelector('#selection-heading');
+      return JSON.stringify({ focused, heading: heading ? heading.textContent.trim() : null });
+    })()`);
+    const keyboardData = JSON.parse(keyboard === "NO INPUT" ? "{}" : keyboard);
+    check(
+      "the search box can be used from the keyboard",
+      keyboardData.focused === true && (keyboardData.heading ?? "").includes("40 m"),
+      JSON.stringify(keyboardData),
+    );
+
+    // ------------------------------------------------------------- tablet
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 768,
+      height: 1024,
+      deviceScaleFactor: 2,
+      mobile: false,
+    });
+    await cdp.send("Page.navigate", { url: BASE });
+    await waitFor(cdp, `document.querySelectorAll('.card').length > 0`, 30_000);
+    const tabletOverflow = await cdp.eval(
+      `document.documentElement.scrollWidth - document.documentElement.clientWidth`,
+    );
+    check("there is no sideways scrolling on a tablet", tabletOverflow <= 1, `${tabletOverflow}px`);
+
     // ---------------------------------------------------------- console log
     const errors = cdp.events
       .filter(

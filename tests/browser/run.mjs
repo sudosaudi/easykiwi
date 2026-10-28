@@ -142,12 +142,105 @@ async function main() {
     const cards = await cdp.eval(`document.querySelectorAll('.card').length`);
     check("the listening choices are offered", cards >= 5, `${cards} choices`);
 
+    // The logo and name are the way back to the start.
+    const brand = await cdp.eval(`(() => {
+      const link = document.querySelector('header a.brand');
+      if (!link) return JSON.stringify({ tag: null });
+      return JSON.stringify({
+        tag: link.tagName,
+        href: link.getAttribute('href'),
+        name: (link.getAttribute('aria-label') || link.textContent || '').replace(/\\s+/g,' ').trim(),
+        text: (link.textContent || '').replace(/\\s+/g,' ').trim(),
+      });
+    })()`);
+    const brandData = JSON.parse(brand);
+    check(
+      "the logo and name are a link to the home route",
+      brandData.tag === "A" && brandData.href === "./",
+      `${brandData.tag} href=${brandData.href}`,
+    );
+    check(
+      "the home link has an accessible name that says what it does",
+      /easykiwi/i.test(brandData.name ?? "") && /easykiwi/i.test(brandData.text ?? ""),
+      brandData.name,
+    );
+
+    // The focus ring has to be visible when the link is reached by keyboard.
+    // A programmatic focus() does not trigger :focus-visible, so the link is
+    // reached with a real Tab key.
+    await cdp.eval(`(() => {
+      if (document.activeElement && document.activeElement !== document.body) {
+        document.activeElement.blur();
+      }
+      return true;
+    })()`);
+    await cdp.send("Input.dispatchKeyEvent", {
+      type: "rawKeyDown",
+      key: "Tab",
+      code: "Tab",
+      windowsVirtualKeyCode: 9,
+    });
+    await cdp.send("Input.dispatchKeyEvent", {
+      type: "keyUp",
+      key: "Tab",
+      code: "Tab",
+      windowsVirtualKeyCode: 9,
+    });
+    await sleep(250);
+
+    const brandFocus = await cdp.eval(`(() => {
+      const link = document.querySelector('header a.brand');
+      if (!link) return 'NO LINK';
+      const style = getComputedStyle(link);
+      return JSON.stringify({
+        focused: document.activeElement === link,
+        active: document.activeElement ? document.activeElement.className : null,
+        outlineWidth: style.outlineWidth,
+        outlineStyle: style.outlineStyle,
+      });
+    })()`);
+    const brandFocusData = JSON.parse(brandFocus === "NO LINK" ? "{}" : brandFocus);
+    check(
+      "the home link is reached by Tab and shows a visible focus ring",
+      brandFocusData.focused === true &&
+        brandFocusData.outlineStyle !== "none" &&
+        Number.parseFloat(brandFocusData.outlineWidth) >= 2,
+      JSON.stringify(brandFocusData),
+    );
+
+    // The search field starts empty; the examples sit beneath it, labelled.
+    const searchState = await cdp.eval(`(() => {
+      const input = document.getElementById('search-input');
+      const group = document.querySelector('.search-examples');
+      return JSON.stringify({
+        value: input ? input.value : null,
+        placeholder: input ? input.placeholder : null,
+        label: document.querySelector('label[for=search-input]')?.textContent?.trim() ?? null,
+        groupLabel: group ? group.getAttribute('aria-label') : null,
+        groupText: group ? group.textContent.replace(/\\s+/g,' ').trim() : null,
+        examples: [...document.querySelectorAll('.search-examples button')].map((b) => b.textContent.trim()),
+      });
+    })()`);
+    const searchData = JSON.parse(searchState);
+    check("the search field starts empty", searchData.value === "", JSON.stringify(searchData.value));
+    check(
+      "the search field has a label and a short placeholder",
+      typeof searchData.label === "string" && searchData.label.length > 3 &&
+        searchData.placeholder.length < 45,
+      `${searchData.label} / ${searchData.placeholder}`,
+    );
+    check(
+      "the example searches are a labelled group, separate from the field",
+      searchData.groupLabel === "Example searches" && searchData.examples.length >= 3,
+      `${searchData.groupLabel}: ${searchData.examples.join(", ")}`,
+    );
+
     const lead = await cdp.eval(
       `document.querySelector('.hero-lead')?.textContent?.replace(/\\s+/g,' ').trim() ?? ''`,
     );
     check(
       "the page says what EasyKiwi does",
-      /opens it already tuned/i.test(lead),
+      /already tuned/i.test(lead) && /advertised bands cover/i.test(lead),
       lead.slice(0, 90),
     );
 
@@ -228,6 +321,50 @@ async function main() {
       "Listen opens the receiver already tuned",
       /^http:\/\/test-one\.example:8073\/\?f=14200usbz10(&sp)?$/.test(url),
       url,
+    );
+
+    // ----------------------------------------- the logo returns to the start
+    await cdp.eval(`
+      (() => {
+        const link = document.querySelector('header a.brand');
+        if (link) link.click();
+        return true;
+      })()
+    `);
+    await waitFor(cdp, `document.querySelector('#hero-heading') !== null`, 20_000);
+    const backHome = await cdp.eval(`(() => {
+      return JSON.stringify({
+        hero: document.querySelector('#hero-heading')?.textContent?.trim() ?? null,
+        selection: document.querySelector('#selection-heading') === null,
+        path: location.pathname,
+      });
+    })()`);
+    const backHomeData = JSON.parse(backHome);
+    check(
+      "the logo brings the visitor back to the start of the journey",
+      backHomeData.hero !== null && backHomeData.selection === true,
+      JSON.stringify(backHomeData),
+    );
+
+    // ------------------------------------------- an empty search does nothing
+    await cdp.eval(`
+      (() => {
+        const input = document.querySelector('#search-input');
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, '   ');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.closest('form').requestSubmit();
+        return true;
+      })()
+    `);
+    await sleep(700);
+    const emptySearch = await cdp.eval(
+      `document.querySelector('.notice-warning .notice-title')?.textContent?.trim() ?? ''`,
+    );
+    check(
+      "an empty search is not treated as a request we did not understand",
+      !emptySearch.includes("did not understand"),
+      emptySearch || "(no warning shown)",
     );
 
     // ------------------------------------------------------ search: nonsense

@@ -76,7 +76,7 @@ export const PRESETS: Preset[] = [
   {
     id: "20m",
     title: "20 m amateur band",
-    summary: "Clear voices in many languages - the best all-round band for a first listen.",
+    summary: "People talking, often in many languages - the band we would start on.",
     category: "amateur",
     frequencyKHz: 14200,
     mode: "usb",
@@ -85,7 +85,7 @@ export const PRESETS: Preset[] = [
     bandMinKHz: 14000,
     bandMaxKHz: 14350,
     whatYouHear:
-      "People talking, often in languages you do not know. During the day you can hear other continents; in the evening the band fills with local chatter and long-distance contacts.",
+      "People talking, often in languages you do not know. During the day the band often carries long-distance contacts from other continents; in the evening it is usually busier, with more stations close by.",
     whyThisMode:
       "Above 10 MHz amateur stations use the upper sideband (USB). That is the convention, so USB is what you will hear everywhere else on the band too.",
     goodToKnow:
@@ -95,7 +95,7 @@ export const PRESETS: Preset[] = [
   {
     id: "40m",
     title: "40 m amateur band",
-    summary: "The busiest band on Earth. Deep, slow voices - and a lot of them after dark.",
+    summary: "Often busy, especially in the evening. Deep, slow voices.",
     category: "amateur",
     frequencyKHz: 7200,
     mode: "lsb",
@@ -104,7 +104,7 @@ export const PRESETS: Preset[] = [
     bandMinKHz: 7000,
     bandMaxKHz: 7300,
     whatYouHear:
-      "Overlapping conversations, quite often from nearby. It is a friendly, crowded band, and it is where most beginners notice how far radio travels.",
+      "Overlapping conversations. This band is low down, so after dark its signals travel much further, and you may hear stations that are far away.",
     whyThisMode:
       "Below 10 MHz amateur stations use the lower sideband (LSB). Voices sound deeper and slower than on 20 m, which is normal, not a fault.",
     goodToKnow:
@@ -114,7 +114,7 @@ export const PRESETS: Preset[] = [
   {
     id: "wwv-10",
     title: "WWV time signal (10 MHz)",
-    summary: "The official US time signal: a steady beep every minute, all year round.",
+    summary: "A US government time signal: a steady tone with a one-second gap on the minute, all year round.",
     category: "broadcast",
     frequencyKHz: 10000,
     mode: "am",
@@ -123,11 +123,11 @@ export const PRESETS: Preset[] = [
     bandMinKHz: 10000,
     bandMaxKHz: 10000,
     whatYouHear:
-      "A steady tone that stops for one second on the exact minute, followed by a voice announcing the time. The long beep of the final 15 seconds is easy to recognise.",
+      "A steady tone that stops for one second on the exact minute, followed by a voice announcing the time.",
     whyThisMode:
-      "The time signal is an AM broadcast, so an ordinary AM receiver can hear it. The same signal is also on 15 MHz, which usually carries further after sunset.",
+      "The time signal is an AM broadcast, so an ordinary AM receiver can hear it. The same signal is also broadcast on 15 MHz, which we do not offer yet.",
     goodToKnow:
-      "WWV runs continuously, all year - it is the most reliable thing you can point a receiver at. If you can hear the beep clearly, your receiver and antenna are working.",
+      "WWV transmits continuously, all year, so there is always something to listen to on this frequency. If you hear the tone clearly, the receiver you are listening through is working well.",
     learnMore: {
       label: "WWV broadcast schedule (NIST)",
       href: "https://www.nist.gov/pml/time-and-frequency-division/time-distribution/radio-broadcasts",
@@ -145,11 +145,11 @@ export const PRESETS: Preset[] = [
     bandMinKHz: 3000,
     bandMaxKHz: 30000,
     whatYouHear:
-      "Whole programmes in one language, with the deep, slightly muffled sound of AM. Because the band is shared with amateur radio you will also hear numbers stations and Morse code between the stations.",
+      "Whole programmes in one language, with the deep, slightly muffled sound of AM. The band is shared with amateur radio, so Morse code and other signals can appear between the stations.",
     whyThisMode:
       "Shortwave broadcasters transmit in AM so that cheap, ordinary radios can receive them. Stations sit about 9 kHz apart.",
     goodToKnow:
-      "Broadcasters change frequency with the seasons, so we do not name one here. Start at 6 MHz, wait 20 seconds, and step up to the next strong signal - that is how people found stations on old sets.",
+      "Broadcasters change frequency with the seasons, which is why we do not name one here. Start at 6 MHz and listen for a minute or two; if you hear a station, note the frequency and step up a little.",
     learnMore: {
       label: "Shortwave broadcast band (Wikipedia)",
       href: "https://en.wikipedia.org/wiki/Shortwave_broadcast_band",
@@ -177,7 +177,7 @@ export const PRESETS: Preset[] = [
   {
     id: "ft8-20",
     title: "FT8 on 20 m",
-    summary: "Very short digital bursts - the easiest signal on the band to receive at all.",
+    summary: "Very short digital bursts - you see them on the waterfall, and some receivers decode them into text.",
     category: "digital",
     frequencyKHz: 14074,
     mode: "usb",
@@ -189,7 +189,7 @@ export const PRESETS: Preset[] = [
     whatYouHear:
       "On the waterfall you will see thin vertical lines. Each one is a station sending its call sign and grid square every 15 seconds. Receivers with the FT8 extension decode them into text.",
     whyThisMode:
-      "FT8 sends a whole message in a couple of seconds, which means it gets through where voice would not. It is always USB, right in the middle of the 20 m band.",
+      "FT8 sends a whole message in a couple of seconds, which means it gets through where voice would not. It uses USB, right in the middle of the 20 m band.",
     goodToKnow:
       "Give it half a minute on one frequency - the first burst often decodes. If no decoder panel appears, that receiver does not have the FT8 extension installed; the audio still works.",
     learnMore: { label: "What is FT8? (WSJT-X)", href: "https://www.wsjtx.org/wsjtx-ft8/" },

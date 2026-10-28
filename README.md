@@ -154,6 +154,18 @@ The order is four plain rules - free slots, then signal strength, then how many 
 are already listening, then how long it has been up - and the interface only shows
 reasons the data actually supports.
 
+**Three different numbers are on screen, and they mean different things:**
+
+| Number | What it is |
+| --- | --- |
+| listed | the records in the list on screen - the live directory, the copy saved in your browser, or the copy that ships with the app. It says nothing about whether those receivers are running |
+| can serve | the listed receivers whose advertised bands include the frequency and that the directory lists as running, with a connected antenna, a free slot and no operator flag |
+| shown | how many of those are on screen, at most five |
+
+The free slots, signal levels and uptime on each row are figures from the directory
+listing, which is regenerated about once an hour - they are not a live check, and the
+interface says so.
+
 Availability is reported at the level we can really back up: *confirmed available*
 (we reached it and it has room), *reported online* (the directory says so), or *not
 confirmed* (we were not allowed to check, or the check failed).
@@ -165,7 +177,7 @@ Six choices, each one something that is always there:
 | Choice | Frequency | Mode | Why |
 | --- | --- | --- | --- |
 | 20 m amateur band | 14.200 MHz | USB | The best all-round band: clear voices, day and night |
-| 40 m amateur band | 7.200 MHz | LSB | The busiest band on Earth, and the friendliest after dark |
+| 40 m amateur band | 7.200 MHz | LSB | Often busy, especially in the evening, with deep slow voices |
 | WWV time signal | 10.000 MHz | AM | A time signal that runs continuously, all year |
 | Shortwave broadcasts | 6.000 MHz | AM | The band itself - we do not name a broadcaster, because they move with the season |
 | Morse code on 20 m | 14.020 MHz | CW | The oldest digital mode still in daily use |

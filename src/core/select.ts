@@ -60,12 +60,14 @@ export function exclusionReason(receiver: Receiver, frequencyHz: number): string
 export function reasonsFor(receiver: Receiver): string[] {
   const reasons: string[] = [];
 
+  // The wording says "listed" because these figures come from the directory
+  // listing, which is a snapshot of the last hour rather than a live check.
   if (receiver.freeSlots !== null && receiver.freeSlots > 0) {
     reasons.push(
-      receiver.freeSlots === 1 ? "1 free slot" : `${receiver.freeSlots} free slots`,
+      receiver.freeSlots === 1 ? "1 free slot listed" : `${receiver.freeSlots} free slots listed`,
     );
   }
-  if (receiver.users === 0) reasons.push("nobody else is listening");
+  if (receiver.users === 0) reasons.push("no other listeners listed");
   if (receiver.snrDb !== null) {
     const quality = receiver.snrDb >= 25 ? "strong" : receiver.snrDb >= 12 ? "fair" : "weak";
     reasons.push(`${quality} signal (${receiver.snrDb} dB)`);

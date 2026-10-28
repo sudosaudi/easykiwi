@@ -38,7 +38,7 @@ export function SearchForm({
           name="search"
           type="search"
           autoComplete="off"
-          placeholder="20 metres, shortwave broadcasts, 14.2 MHz..."
+          placeholder="e.g. 20 metres or 14.2 MHz"
           value={searchText}
           onChange={(event) => onSearchTextChange(event.target.value)}
         />
@@ -46,7 +46,8 @@ export function SearchForm({
           Search
         </button>
       </div>
-      <p className="search-examples">
+      <div className="search-examples" role="group" aria-label="Example searches">
+        <span className="search-examples-label">Try one:</span>
         {EXAMPLE_REQUESTS.map((example) => (
           <button
             key={example}
@@ -60,7 +61,7 @@ export function SearchForm({
             {example}
           </button>
         ))}
-      </p>
+      </div>
     </form>
   );
 }

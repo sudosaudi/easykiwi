@@ -68,9 +68,9 @@ export function ChoiceList({
       <section className="hero" aria-labelledby="hero-heading">
         <h1 id="hero-heading">What would you like to listen to?</h1>
         <p className="hero-lead">
-          EasyKiwi finds a public KiwiSDR receiver near you and opens it already tuned to the
-          right frequency. You listen on the receiver&rsquo;s own website - we do not stream
-          audio ourselves.
+          EasyKiwi finds public KiwiSDR receivers whose advertised bands cover the frequency you
+          pick, and opens one already tuned. You listen on the receiver&rsquo;s own website - we
+          do not stream audio ourselves.
         </p>
 
         <SearchForm

@@ -193,9 +193,11 @@ describe("reasonsFor", () => {
       bands: [0, 30_000_000],
     })!;
 
+    // The wording says "listed" because these are directory figures, not a
+    // live check of the receiver.
     expect(reasonsFor(receiver)).toEqual([
-      "4 free slots",
-      "nobody else is listening",
+      "4 free slots listed",
+      "no other listeners listed",
       "strong signal (41 dB)",
       "up for 10 days",
     ]);

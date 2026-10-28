@@ -5,6 +5,13 @@ import { Notice, type NoticeTone } from "./components/Notice";
 import { ReceiverList } from "./components/ReceiverList";
 import { SearchForm } from "./components/SearchForm";
 import { describeAge, FRESHNESS_MS } from "./core/cache";
+import {
+  COMPATIBLE_EXPLANATION,
+  describeDatasetCount,
+  describeSelectionCounts,
+  FIGURES_PROVENANCE,
+} from "./core/counts";
+import { formatFrequencyKHz } from "./core/format";
 import { buildTuningUrl } from "./core/kiwiUrl";
 import { parseRequest } from "./core/parse";
 import { getPreset, type Preset } from "./core/presets";
@@ -32,21 +39,6 @@ function modeChoices(suggested: Mode | null): Array<{ mode: Mode; suggested: boo
     ? [suggested, ...MODE_CHOICES.filter((mode) => mode !== suggested)]
     : MODE_CHOICES;
   return ordered.map((mode) => ({ mode, suggested: mode === suggested }));
-}
-
-function formatFrequency(frequencyKHz: number): string {
-  return `${(frequencyKHz / 1000).toFixed(3)} MHz`;
-}
-
-/** The time the directory says it generated its list, in plain words. */
-function describeFetchedAt(fetchedAt: string | null): string {
-  if (!fetchedAt) return "recently";
-  const parsed = Date.parse(fetchedAt);
-  if (Number.isNaN(parsed)) return "recently";
-  return new Date(parsed).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
 }
 
 export default function App() {
@@ -119,6 +111,9 @@ export default function App() {
   }
 
   function handleSearch(text: string) {
+    // Nothing typed is not a failed search - it is no search at all.
+    if (text.trim() === "") return;
+
     const parsed = parseRequest(text);
     setNotice(null);
     setModePrompt(null);
@@ -251,21 +246,23 @@ export default function App() {
   return (
     <div className="app">
       <header className="site-header">
-        <p className="brand">
+        <a className="brand" href="./" aria-label="EasyKiwi - back to the start">
           <span className="brand-mark" aria-hidden="true">
             🥝
           </span>
           EasyKiwi
-        </p>
+        </a>
         <p className="tagline">Find a radio to listen to. It opens already tuned.</p>
         {directory.state === "ready" && !directory.stale ? (
           <p className="muted small">
-            {directory.receivers.length.toLocaleString()} public receivers in the{" "}
-            {directory.origin === "snapshot" ? "saved copy of the" : ""} directory
-            {directory.origin === "snapshot" && directory.asOf
-              ? `, from ${describeSnapshotDate(directory.asOf)}`
-              : `, updated ${describeFetchedAt(directory.asOf)}`}
-            .
+            {describeDatasetCount({
+              listed: directory.receivers.length,
+              compatible: usable.length,
+              shown: ranked.length,
+              frequencyKHz: frequencyKHz ?? 0,
+              origin: directory.origin === "snapshot" ? "snapshot" : "live",
+              asOf: directory.asOf,
+            })}
             {directory.skipped > 0 ? ` ${directory.skipped} records were unusable.` : ""}
           </p>
         ) : null}
@@ -277,7 +274,7 @@ export default function App() {
         {modePrompt !== null ? (
           <Notice tone="info" title="Which mode do you want?">
             <p>
-              We read <strong>{formatFrequency(modePrompt.frequencyKHz)}</strong> from your
+              We read <strong>{formatFrequencyKHz(modePrompt.frequencyKHz)}</strong> from your
               request, but not the mode. Pick the one that sounds right - you can change it on
               the receiver&apos;s own page afterwards.
             </p>
@@ -347,11 +344,11 @@ export default function App() {
             />
 
             <h1 id="selection-heading">
-              {selectionSummary ? selectionSummary.title : formatFrequency(frequencyKHz)}
+              {selectionSummary ? selectionSummary.title : formatFrequencyKHz(frequencyKHz)}
             </h1>
 
             <p className="chip-row">
-              <span className="chip">{formatFrequency(frequencyKHz)}</span>
+              <span className="chip">{formatFrequencyKHz(frequencyKHz)}</span>
               <span className="chip chip-quiet">{mode?.toUpperCase()}</span>
               {preset ? <span className="chip chip-quiet">{preset.bandLabel}</span> : null}
               {preferQuiet ? <span className="chip chip-quiet">quiet receivers</span> : null}
@@ -387,12 +384,14 @@ export default function App() {
               </>
             ) : (
               <p className="lede">
-                We will open a receiver tuned to {formatFrequency(frequencyKHz)} in{" "}
+                We will open a receiver tuned to {formatFrequencyKHz(frequencyKHz)} in{" "}
                 {mode?.toUpperCase()} mode.
               </p>
             )}
 
-            <h2 className="section-heading">Receivers that can hear this</h2>
+            <h2 className="section-heading">
+              Receivers for {formatFrequencyKHz(frequencyKHz)}
+            </h2>
 
             {directory.state === "loading" && directory.receivers.length === 0 ? (
               <Notice tone="info" title="Loading the list of public receivers..." />
@@ -400,15 +399,15 @@ export default function App() {
               <Notice tone="warning" title="No receiver to offer right now">
                 {usable.length === 0 ? (
                   <p>
-                    None of the {directory.receivers.length.toLocaleString()} receivers in the
-                    directory covers {formatFrequency(frequencyKHz)} with a free slot. That is
-                    unusual - try a different band, or try again later.
+                    None of the {directory.receivers.length.toLocaleString()} listed receivers
+                    can serve {formatFrequencyKHz(frequencyKHz)}. That is unusual - try a
+                    different band, or try again later.
                   </p>
                 ) : (
                   <p>
-                    {usable.length} receivers cover {formatFrequency(frequencyKHz)}, but none of
-                    them publishes a location in {region?.label}. Try without the region, or
-                    choose something else.
+                    {usable.length} receivers can serve {formatFrequencyKHz(frequencyKHz)}, but
+                    none of them publishes a location in {region?.label}. Try without the region,
+                    or choose something else.
                   </p>
                 )}
               </Notice>
@@ -426,9 +425,17 @@ export default function App() {
                   }}
                 />
                 <p className="muted small">
-                  {usable.length.toLocaleString()} receivers in the directory cover this
-                  frequency. We show the {ranked.length} best ones.
+                  {describeSelectionCounts({
+                    listed: directory.receivers.length,
+                    compatible: usable.length,
+                    shown: ranked.length,
+                    frequencyKHz,
+                    origin: directory.origin === "snapshot" ? "snapshot" : "live",
+                    asOf: directory.asOf,
+                  })}
                 </p>
+                <p className="muted small">{COMPATIBLE_EXPLANATION}</p>
+                <p className="muted small">{FIGURES_PROVENANCE}</p>
                 <p className="listen-note">
                   <strong>Listen</strong> opens the receiver&apos;s own page in another tab,
                   already tuned. Browsers only let a page make sound after you have interacted

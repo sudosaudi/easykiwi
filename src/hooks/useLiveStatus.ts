@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { apiPermitted, fetchLiveStatus, type LiveStatus } from "../core/status";
 import type { Receiver } from "../core/types";
 
 /** How many receivers we check at the same time. */
 const CONCURRENCY = 4;
-
-const NO_STATUSES: Map<string, LiveStatus> = new Map();
 
 export interface LiveStatusResult {
   /** Status we managed to read, by receiver id. */
@@ -21,6 +19,10 @@ export interface LiveStatusResult {
  * We only ask receivers whose operator published an external-API allowance.
  * Anything we could not read simply has no status, and the interface says so
  * rather than guessing.
+ *
+ * The results are remembered as the visitor reveals more receivers, so
+ * revealing another group does not ask the receivers we already asked a
+ * second time.
  */
 export function useLiveStatus(receivers: Receiver[]): LiveStatusResult {
   // The identity of the list we are showing, so a new list starts with a
@@ -33,31 +35,35 @@ export function useLiveStatus(receivers: Receiver[]): LiveStatusResult {
     [key],
   );
 
-  const attempted = useMemo(
-    () => new Set(allowed.map((receiver) => receiver.id)),
-    [allowed],
-  );
+  /** The status we have read, kept as the visitor reveals more receivers. */
+  const statusesRef = useRef<Map<string, LiveStatus>>(new Map());
+  /** The receivers we have already tried, so we do not ask twice. */
+  const triedRef = useRef<Set<string>>(new Set());
 
-  const [read, setRead] = useState<{ key: string; statuses: Map<string, LiveStatus> }>({
-    key: "",
-    statuses: NO_STATUSES,
-  });
+  const [statuses, setStatuses] = useState<Map<string, LiveStatus>>(new Map());
 
   useEffect(() => {
     if (allowed.length === 0) return;
 
+    // Only the receivers we have not asked about yet.
+    const todo = allowed.filter(
+      (receiver) => !statusesRef.current.has(receiver.id) && !triedRef.current.has(receiver.id),
+    );
+    if (todo.length === 0) return;
+
+    for (const receiver of todo) triedRef.current.add(receiver.id);
+
     let cancelled = false;
 
     const run = async () => {
-      const collected = new Map<string, LiveStatus>();
-      const queue = [...allowed];
+      const queue = [...todo];
 
       const worker = async () => {
         for (;;) {
           const receiver = queue.shift();
           if (!receiver) return;
           const status = await fetchLiveStatus(receiver.id, receiver.url);
-          if (status) collected.set(receiver.id, status);
+          if (status) statusesRef.current.set(receiver.id, status);
         }
       };
 
@@ -65,7 +71,7 @@ export function useLiveStatus(receivers: Receiver[]): LiveStatusResult {
         Array.from({ length: Math.min(CONCURRENCY, queue.length) }, () => worker()),
       );
 
-      if (!cancelled) setRead({ key, statuses: collected });
+      if (!cancelled) setStatuses(new Map(statusesRef.current));
     };
 
     void run();
@@ -75,8 +81,10 @@ export function useLiveStatus(receivers: Receiver[]): LiveStatusResult {
     };
   }, [allowed, key]);
 
-  return {
-    statuses: read.key === key ? read.statuses : NO_STATUSES,
-    attempted,
-  };
+  const attempted = useMemo(
+    () => new Set(allowed.map((receiver) => receiver.id)),
+    [allowed],
+  );
+
+  return { statuses, attempted };
 }

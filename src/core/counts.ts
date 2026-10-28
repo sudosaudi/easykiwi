@@ -53,10 +53,9 @@ export function describeDatasetCount(context: CountContext): string {
 }
 
 /**
- * The line under the list: how many could serve this frequency, and how many
- * of those are on screen.
+ * How many of the listed records could serve this frequency.
  */
-export function describeSelectionCounts(context: CountContext): string {
+export function describeEligibleCount(context: CountContext): string {
   const listed = context.listed.toLocaleString();
   const compatible = context.compatible.toLocaleString();
   const frequency = formatFrequencyKHz(context.frequencyKHz);
@@ -66,12 +65,41 @@ export function describeSelectionCounts(context: CountContext): string {
       ? `of the ${listed} receivers in the saved copy`
       : `of the ${listed} listed receivers`;
 
-  const showing =
-    context.shown >= context.compatible
-      ? `All ${compatible} are shown.`
-      : `Here are the ${context.shown} best of them.`;
+  return `${compatible} ${of} can serve ${frequency}.`;
+}
 
-  return `${compatible} ${of} can serve ${frequency}. ${showing}`;
+/** How many receivers are on screen, and how many there are in all. */
+export interface ShowingContext {
+  /** How many are on screen now. */
+  showing: number;
+  /** How many there are in all, after the visitor's own filters. */
+  available: number;
+  /**
+   * True when the visitor's own preferences (a region, or a quiet receiver)
+   * have narrowed the list, so the number here is smaller than the number
+   * that could serve the frequency.
+   */
+  filtered?: boolean;
+}
+
+/**
+ * What is on screen right now.
+ *
+ * "Showing 10 of 791" tells the visitor where they are in the list; it does
+ * not claim that the other 781 are unavailable.
+ */
+export function describeShowingCount(context: ShowingContext): string {
+  const available = context.available.toLocaleString();
+
+  const what = context.filtered
+    ? "that match your current filters"
+    : "suitable receivers";
+
+  if (context.showing >= context.available) {
+    return `Showing all ${available} ${what}.`;
+  }
+
+  return `Showing ${context.showing} of ${available} ${what}.`;
 }
 
 /**

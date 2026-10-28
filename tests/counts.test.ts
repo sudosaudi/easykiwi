@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   COMPATIBLE_EXPLANATION,
   describeDatasetCount,
-  describeSelectionCounts,
+  describeEligibleCount,
+  describeShowingCount,
   FIGURES_PROVENANCE,
   type CountContext,
 } from "@/core/counts";
@@ -27,7 +28,7 @@ const context: CountContext = {
   asOf: "2026-10-28T19:00:00.000Z",
 };
 
-describe("the three counts", () => {
+describe("the counts on the page", () => {
   it("says how many receivers the list on screen holds", () => {
     const line = describeDatasetCount(context);
     expect(line).toContain("10 receivers");
@@ -35,20 +36,34 @@ describe("the three counts", () => {
     expect(line).not.toContain("saved copy");
   });
 
-  it("says how many can serve the frequency, and how many are shown", () => {
-    const line = describeSelectionCounts(context);
+  it("says how many of them could serve the frequency", () => {
+    const line = describeEligibleCount(context);
     expect(line).toContain("6 of the 10 listed receivers");
     expect(line).toContain("14.200 MHz");
-    expect(line).toContain("5 best");
-    // The three counts must not contradict each other.
-    expect(context.compatible).toBeLessThanOrEqual(context.listed);
-    expect(context.shown).toBeLessThanOrEqual(context.compatible);
   });
 
-  it("says so when every compatible receiver is on screen", () => {
-    const line = describeSelectionCounts({ ...context, shown: 6 });
-    expect(line).toContain("All 6 are shown");
-    expect(line).not.toContain("best of them");
+  it("says how many are on screen, out of how many there are", () => {
+    expect(describeShowingCount({ showing: 10, available: 789 })).toBe(
+      "Showing 10 of 789 suitable receivers.",
+    );
+    expect(describeShowingCount({ showing: 20, available: 789 })).toBe(
+      "Showing 20 of 789 suitable receivers.",
+    );
+  });
+
+  it("says when everything is on screen", () => {
+    expect(describeShowingCount({ showing: 789, available: 789 })).toBe(
+      "Showing all 789 suitable receivers.",
+    );
+  });
+
+  it("does not repeat the eligible count when the visitor's own filters apply", () => {
+    expect(describeShowingCount({ showing: 10, available: 120, filtered: true })).toBe(
+      "Showing 10 of 120 that match your current filters.",
+    );
+    expect(describeShowingCount({ showing: 120, available: 120, filtered: true })).toBe(
+      "Showing all 120 that match your current filters.",
+    );
   });
 
   it("explains what 'can serve' means", () => {
@@ -76,12 +91,12 @@ describe("when the saved copy is on screen", () => {
   it("calls the data a saved copy, never the live directory", () => {
     expect(describeDatasetCount(snapshot)).toContain("saved copy");
     expect(describeDatasetCount(snapshot)).not.toContain("updated");
-    expect(describeSelectionCounts(snapshot)).toContain("in the saved copy");
-    expect(describeSelectionCounts(snapshot)).not.toContain("listed receivers");
+    expect(describeEligibleCount(snapshot)).toContain("in the saved copy");
+    expect(describeEligibleCount(snapshot)).not.toContain("listed receivers");
   });
 
   it("still counts the same three things", () => {
-    const line = describeSelectionCounts(snapshot);
+    const line = describeEligibleCount(snapshot);
     expect(line).toContain("789");
     expect(line).toContain("868");
     expect(line).toContain("14.200 MHz");

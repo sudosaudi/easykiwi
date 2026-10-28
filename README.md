@@ -154,13 +154,31 @@ The order is four plain rules - free slots, then signal strength, then how many 
 are already listening, then how long it has been up - and the interface only shows
 reasons the data actually supports.
 
+**Every eligible receiver is ranked; the list is then shown a group at a time.** Ten
+appear at first, and a button reveals the next ten for as long as there are more. The
+first group is always the top of the ranking - the list is never cut down before it is
+sorted - and the receivers you reveal keep the order they were ranked in.
+
+You can also change the order yourself:
+
+| Ordering | What it puts first |
+| --- | --- |
+| Best matches | The default: free slots, then signal strength, then listeners, then uptime |
+| Most free slots | The receivers with the most directory-reported free slots |
+| Strongest reported signal | The receivers with the highest directory-reported signal-to-noise ratio |
+| Fewest listeners | The receivers the directory reports as having nobody else on them |
+
+A receiver that does not publish one of those figures sorts **last** in that ordering.
+An unknown figure is not a measurement of zero, and it never wins a comparison it
+cannot take part in.
+
 **Three different numbers are on screen, and they mean different things:**
 
 | Number | What it is |
 | --- | --- |
 | listed | the records in the list on screen - the live directory, the copy saved in your browser, or the copy that ships with the app. It says nothing about whether those receivers are running |
 | can serve | the listed receivers whose advertised bands include the frequency and that the directory lists as running, with a connected antenna, a free slot and no operator flag |
-| shown | how many of those are on screen, at most five |
+| showing | how many of those are on screen at that moment - ten to begin with, and more as you reveal them |
 
 The free slots, signal levels and uptime on each row are figures from the directory
 listing, which is regenerated about once an hour - they are not a live check, and the

@@ -8,7 +8,8 @@ import { describeAge, FRESHNESS_MS } from "./core/cache";
 import {
   COMPATIBLE_EXPLANATION,
   describeDatasetCount,
-  describeSelectionCounts,
+  describeEligibleCount,
+  describeShowingCount,
   FIGURES_PROVENANCE,
 } from "./core/counts";
 import { formatFrequencyKHz } from "./core/format";
@@ -16,7 +17,7 @@ import { buildTuningUrl } from "./core/kiwiUrl";
 import { parseRequest } from "./core/parse";
 import { getPreset, type Preset } from "./core/presets";
 import type { Region } from "./core/regions";
-import { selectReceivers } from "./core/select";
+import { countUsableReceivers, selectReceivers, SORT_OPTIONS, type SortKey } from "./core/select";
 import { describeSnapshotDate } from "./core/snapshot";
 import type { Mode, Receiver } from "./core/types";
 import { useLiveStatus } from "./hooks/useLiveStatus";
@@ -29,6 +30,9 @@ interface NoticeState {
   notes: string[];
   suggestions: string[];
 }
+
+/** How many receivers are shown at first, and added each time. */
+const PAGE_SIZE = 10;
 
 /** The modes a visitor can pick when they gave us a frequency but no mode. */
 const MODE_CHOICES: Mode[] = ["am", "usb", "lsb", "cw"];
@@ -54,30 +58,55 @@ export default function App() {
     frequencyKHz: number;
     suggestedMode: Mode | null;
   } | null>(null);
+  /**
+   * How many receivers are on screen, and for which frequency.
+   *
+   * A new frequency starts again at the first group.
+   */
+  const [visible, setVisible] = useState<{ frequency: number | null; count: number }>({
+    frequency: null,
+    count: PAGE_SIZE,
+  });
+  /** The order the receivers are put in. */
+  const [sort, setSort] = useState<SortKey>("best");
 
   const frequencyKHz = custom?.frequencyKHz ?? preset?.frequencyKHz ?? null;
   const mode = custom?.mode ?? preset?.mode ?? null;
   const zoom = preset?.zoom ?? 10;
   const extension = preset?.extension;
 
-  const usable = useMemo(
-    () =>
-      frequencyKHz === null
-        ? []
-        : selectReceivers(directory.receivers, frequencyKHz, { limit: 0 }),
-    [directory.receivers, frequencyKHz],
-  );
+  // A new frequency starts again at the first group. Adjusting the state
+  // while rendering is React's own way of reacting to a changed input.
+  if (visible.frequency !== frequencyKHz) {
+    setVisible({ frequency: frequencyKHz, count: PAGE_SIZE });
+  }
+  const visibleCount = visible.frequency === frequencyKHz ? visible.count : PAGE_SIZE;
 
-  const ranked = useMemo(
+  // Every eligible receiver is ranked; the interface then shows the first
+  // group of them and lets the visitor reveal the rest.
+  const rankedAll = useMemo(
     () =>
       frequencyKHz === null
         ? []
         : selectReceivers(directory.receivers, frequencyKHz, {
-            limit: 5,
+            limit: 0,
             preferQuiet,
             region,
+            sort,
           }),
-    [directory.receivers, frequencyKHz, preferQuiet, region],
+    [directory.receivers, frequencyKHz, preferQuiet, region, sort],
+  );
+
+  const ranked = useMemo(() => rankedAll.slice(0, visibleCount), [rankedAll, visibleCount]);
+
+  // How many receivers could serve this frequency, whatever the visitor's
+  // own preferences are.
+  const canServe = useMemo(
+    () =>
+      frequencyKHz === null
+        ? 0
+        : countUsableReceivers(directory.receivers, frequencyKHz),
+    [directory.receivers, frequencyKHz],
   );
 
   const { statuses, attempted } = useLiveStatus(ranked.map((entry) => entry.receiver));
@@ -257,7 +286,7 @@ export default function App() {
           <p className="muted small">
             {describeDatasetCount({
               listed: directory.receivers.length,
-              compatible: usable.length,
+              compatible: canServe,
               shown: ranked.length,
               frequencyKHz: frequencyKHz ?? 0,
               origin: directory.origin === "snapshot" ? "snapshot" : "live",
@@ -389,15 +418,31 @@ export default function App() {
               </p>
             )}
 
-            <h2 className="section-heading">
-              Receivers for {formatFrequencyKHz(frequencyKHz)}
-            </h2>
+            <div className="list-header">
+              <h2 className="section-heading">
+                Receivers for {formatFrequencyKHz(frequencyKHz)}
+              </h2>
+              <div className="sort-control">
+                <label htmlFor="sort-receivers">Sort by</label>
+                <select
+                  id="sort-receivers"
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as SortKey)}
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
 
             {directory.state === "loading" && directory.receivers.length === 0 ? (
               <Notice tone="info" title="Loading the list of public receivers..." />
             ) : ranked.length === 0 ? (
               <Notice tone="warning" title="No receiver to offer right now">
-                {usable.length === 0 ? (
+                {canServe === 0 ? (
                   <p>
                     None of the {directory.receivers.length.toLocaleString()} listed receivers
                     can serve {formatFrequencyKHz(frequencyKHz)}. That is unusual - try a
@@ -405,9 +450,9 @@ export default function App() {
                   </p>
                 ) : (
                   <p>
-                    {usable.length} receivers can serve {formatFrequencyKHz(frequencyKHz)}, but
-                    none of them publishes a location in {region?.label}. Try without the region,
-                    or choose something else.
+                    {canServe} receivers can serve {formatFrequencyKHz(frequencyKHz)}, but
+                    none of them publishes a location in {region?.label}. Try without the
+                    region, or choose something else.
                   </p>
                 )}
               </Notice>
@@ -425,15 +470,33 @@ export default function App() {
                   }}
                 />
                 <p className="muted small">
-                  {describeSelectionCounts({
+                  {describeEligibleCount({
                     listed: directory.receivers.length,
-                    compatible: usable.length,
+                    compatible: canServe,
                     shown: ranked.length,
                     frequencyKHz,
                     origin: directory.origin === "snapshot" ? "snapshot" : "live",
                     asOf: directory.asOf,
                   })}
                 </p>
+                <p className="muted small" aria-live="polite">
+                  {describeShowingCount({
+                    showing: ranked.length,
+                    available: rankedAll.length,
+                    filtered: preferQuiet || region !== null,
+                  })}
+                </p>
+                {rankedAll.length > ranked.length ? (
+                  <button
+                    type="button"
+                    className="btn btn-more"
+                    onClick={() =>
+                      setVisible({ frequency: frequencyKHz, count: visibleCount + PAGE_SIZE })
+                    }
+                  >
+                    Show {Math.min(PAGE_SIZE, rankedAll.length - ranked.length)} more receivers
+                  </button>
+                ) : null}
                 <p className="muted small">{COMPATIBLE_EXPLANATION}</p>
                 <p className="muted small">{FIGURES_PROVENANCE}</p>
                 <p className="listen-note">

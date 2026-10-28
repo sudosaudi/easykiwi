@@ -1,0 +1,388 @@
+{
+  "schema": 1,
+  "source": "https://files.kiwisdr.com/public/",
+  "fetched_at": "2026-10-28T05:00:28.000Z",
+  "receiver_count": 17,
+  "receivers": [
+    {
+      "id": "many0000",
+      "name": "Many Receiver 01",
+      "loc": "Town 1 | Netherlands",
+      "users": 0,
+      "users_max": 143,
+      "snr": [
+        43,
+        40
+      ],
+      "snr_all": 43,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-01.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 432000,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0001",
+      "name": "Many Receiver 02",
+      "loc": "Town 2 | Netherlands",
+      "users": 0,
+      "users_max": 100,
+      "snr": [
+        23,
+        20
+      ],
+      "snr_all": 23,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-02.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 86400,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0002",
+      "name": "Many Receiver 03",
+      "loc": "Town 3 | Netherlands",
+      "users": 1,
+      "users_max": 48,
+      "snr": [
+        24,
+        21
+      ],
+      "snr_all": 24,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-03.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 259200,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0003",
+      "name": "Many Receiver 04",
+      "loc": "Town 4 | Netherlands",
+      "users": 2,
+      "users_max": 49,
+      "snr": [
+        23,
+        20
+      ],
+      "snr_all": 23,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-04.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 345600,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0004",
+      "name": "Many Receiver 05",
+      "loc": "Town 5 | Netherlands",
+      "users": 3,
+      "users_max": 48,
+      "snr": [
+        21,
+        18
+      ],
+      "snr_all": 21,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-05.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 172800,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0005",
+      "name": "Many Receiver 06",
+      "loc": "Town 6 | Netherlands",
+      "users": 0,
+      "users_max": 42,
+      "snr": [
+        36,
+        33
+      ],
+      "snr_all": 36,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-06.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 172800,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0006",
+      "name": "Many Receiver 07",
+      "loc": "Town 7 | Netherlands",
+      "users": 4,
+      "users_max": 42,
+      "snr": [
+        38,
+        35
+      ],
+      "snr_all": 38,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-07.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 1036800,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0007",
+      "name": "Many Receiver 08",
+      "loc": "Town 8 | Netherlands",
+      "users": 0,
+      "users_max": 27,
+      "snr": [
+        11,
+        8
+      ],
+      "snr_all": 11,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-08.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 518400,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0008",
+      "name": "Many Receiver 09",
+      "loc": "Town 9 | Netherlands",
+      "users": 0,
+      "users_max": 20,
+      "snr": [
+        25,
+        22
+      ],
+      "snr_all": 25,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-09.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 86400,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0009",
+      "name": "Many Receiver 10",
+      "loc": "Town 10 | Netherlands",
+      "users": 2,
+      "users_max": 19,
+      "snr": [
+        32,
+        29
+      ],
+      "snr_all": 32,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-10.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 432000,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0010",
+      "name": "Many Receiver 11",
+      "loc": "Town 11 | Netherlands",
+      "users": 5,
+      "users_max": 21,
+      "snr": [
+        15,
+        12
+      ],
+      "snr_all": 15,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-11.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 86400,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0011",
+      "name": "Many Receiver 12",
+      "loc": "Town 12 | Netherlands",
+      "users": 1,
+      "users_max": 13,
+      "snr": [
+        40,
+        37
+      ],
+      "snr_all": 40,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-12.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 691200,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0012",
+      "name": "Many Receiver 13",
+      "loc": "Town 13 | Netherlands",
+      "users": 9,
+      "users_max": 18,
+      "snr": [
+        9,
+        6
+      ],
+      "snr_all": 9,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-13.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 86400,
+      "freq_offset": 0
+    },
+    {
+      "id": "many0013",
+      "name": "Many Receiver 14",
+      "loc": "Town 14 | Netherlands",
+      "users": 2,
+      "users_max": 6,
+      "snr": [
+        12,
+        9
+      ],
+      "snr_all": 12,
+      "antenna": "Dipole",
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-14.example:8073",
+      "status": "active",
+      "ext_api": 4,
+      "uptime": 259200,
+      "freq_offset": 0
+    },
+    {
+      "id": "manyfull",
+      "name": "Many Full Receiver",
+      "loc": "Full | Netherlands",
+      "users": 4,
+      "users_max": 4,
+      "snr": [
+        30,
+        30
+      ],
+      "ant_connected": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-full.example:8073",
+      "status": "active",
+      "ext_api": 4
+    },
+    {
+      "id": "manyflag",
+      "name": "Many Flagged Receiver",
+      "loc": "Flag | Netherlands",
+      "users": 0,
+      "users_max": 4,
+      "snr": [
+        30,
+        30
+      ],
+      "ant_connected": true,
+      "flagged": true,
+      "bands": [
+        0,
+        30000000
+      ],
+      "url": "http://many-flagged.example:8073",
+      "status": "active",
+      "ext_api": 4
+    },
+    {
+      "id": "manyvhf",
+      "name": "Many VHF Receiver",
+      "loc": "VHF | Norway",
+      "users": 0,
+      "users_max": 4,
+      "snr": [
+        40,
+        40
+      ],
+      "ant_connected": true,
+      "bands": [
+        100000000,
+        144000000
+      ],
+      "url": "http://many-vhf.example:8073",
+      "status": "active",
+      "ext_api": 4
+    }
+  ]
+}

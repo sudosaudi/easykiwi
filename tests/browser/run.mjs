@@ -33,6 +33,11 @@ const PREVIEW_PORT = 4173;
 const FIXTURE = JSON.parse(readFileSync(resolve(HERE, "../fixtures/directory.json"), "utf8"));
 
 /** The status document a real receiver publishes. */
+/** A larger list, so the paging can be checked. */
+const MANY_FIXTURE = JSON.parse(
+  readFileSync(resolve(HERE, "../fixtures/directory-many.json"), "utf8"),
+);
+
 /** The copy of the list that ships with the application. */
 const SNAPSHOT = {
   schema: 1,
@@ -84,12 +89,16 @@ async function main() {
   // "fail" - the directory is down
   let directoryMode = "ok";
   let snapshotMode = "ok";
+  let directoryPayload = FIXTURE;
+  /** Every status page we asked for, so we can prove we did not ask twice. */
+  const statusRequests = [];
   await cdp.send("Fetch.enable", {
     patterns: [
       { urlPattern: "*cdn.aethersdr.com/kiwi.json*", requestStage: "Request" },
       { urlPattern: "*files.kiwisdr.com/public/kiwi.json*", requestStage: "Request" },
       { urlPattern: "*receivers.snapshot.json*", requestStage: "Request" },
       { urlPattern: "*://test-*.example:8073/status*", requestStage: "Request" },
+      { urlPattern: "*://many-*.example:8073/status*", requestStage: "Request" },
     ],
   });
   cdp.on("Fetch.requestPaused", async (params) => {
@@ -99,6 +108,7 @@ async function main() {
     let status = 200;
 
     if (url.includes("/status")) {
+      statusRequests.push(url);
       body = STATUS_DOCUMENT;
     } else if (url.includes("receivers.snapshot.json")) {
       if (snapshotMode === "missing") {
@@ -111,7 +121,7 @@ async function main() {
       status = 502;
       body = JSON.stringify({ error: "The directory is unavailable." });
     } else {
-      body = JSON.stringify(FIXTURE);
+      body = JSON.stringify(directoryPayload);
     }
 
     try {
@@ -571,6 +581,166 @@ async function main() {
     check("the visitor is offered another try", retry === true);
 
     snapshotMode = "ok";
+
+    // -------------------------------------------------- more receivers
+    // Start from a clean copy in the browser, so the list on screen is the
+    // one the directory is serving now.
+    directoryPayload = MANY_FIXTURE;
+    directoryMode = "ok";
+    await cdp.send("Page.navigate", { url: BASE });
+    await waitFor(cdp, `document.querySelectorAll('.card').length > 0`, 30_000);
+    await cdp.eval(`window.localStorage.clear(); true`);
+    await cdp.send("Page.navigate", { url: BASE });
+    await waitFor(cdp, `document.querySelectorAll('.card').length > 0`, 30_000);
+
+    await cdp.eval(`
+      (() => {
+        const card = [...document.querySelectorAll('.card')].find((c) => c.textContent.includes('20 m amateur band'));
+        const button = card ? [...card.querySelectorAll('button')].find((b) => b.textContent.includes('Find a receiver')) : null;
+        if (button) button.click();
+        return true;
+      })()
+    `);
+    await waitFor(
+      cdp,
+      `[...document.querySelectorAll('p.muted.small')].some((p) => p.textContent.includes('Showing 10 of 14'))`,
+      20_000,
+    );
+
+    const firstPage = await cdp.eval(`(() => {
+      const rows = [...document.querySelectorAll('.receiver')];
+      const more = [...document.querySelectorAll('button')].find((b) => /more receivers/.test(b.textContent));
+      const counts = [...document.querySelectorAll('p.muted.small')].map((p) => p.textContent.replace(/\\s+/g, ' ').trim());
+      return JSON.stringify({
+        rows: rows.length,
+        moreButton: more ? more.textContent.replace(/\\s+/g, ' ').trim() : null,
+        counts,
+        sortOptions: [...document.querySelectorAll('#sort-receivers option')].map((o) => o.textContent.trim()),
+        firstName: rows[0] ? rows[0].querySelector('.receiver-name').textContent.trim() : null,
+        firstNames: rows.slice(0, 3).map((r) => r.querySelector('.receiver-name').textContent.trim()),
+      });
+    })()`);
+    const firstPageData = JSON.parse(firstPage);
+    check("ten receivers are shown at first", firstPageData.rows === 10, `${firstPageData.rows} rows`);
+    check(
+      "the page says how many are shown out of how many there are",
+      firstPageData.counts.some((line) => line.includes("Showing 10 of 14")),
+      firstPageData.counts.find((line) => line.includes("Showing")) ?? "",
+    );
+    check(
+      "a button offers the next group of receivers",
+      firstPageData.moreButton === "Show 4 more receivers",
+      firstPageData.moreButton,
+    );
+    check(
+      "the orderings are offered, with the best match first",
+      firstPageData.sortOptions[0] === "Best matches" && firstPageData.sortOptions.length === 4,
+      firstPageData.sortOptions.join(", "),
+    );
+
+    // Reveal the rest. The receivers we already asked about must not be
+    // asked a second time.
+    const askedBefore = new Set(statusRequests);
+    const statusMark = statusRequests.length;
+    await cdp.eval(`
+      (() => {
+        const more = [...document.querySelectorAll('button')].find((b) => /more receivers/.test(b.textContent));
+        if (more) more.click();
+        return true;
+      })()
+    `);
+    await waitFor(
+      cdp,
+      `[...document.querySelectorAll('p.muted.small')].some((p) => p.textContent.includes('Showing all 14'))`,
+      15_000,
+    );
+
+    const allRows = await cdp.eval(`(() => {
+      const rows = [...document.querySelectorAll('.receiver')];
+      const more = [...document.querySelectorAll('button')].find((b) => /more receivers/.test(b.textContent));
+      const counts = [...document.querySelectorAll('p.muted.small')].map((p) => p.textContent.replace(/\\s+/g, ' ').trim());
+      return JSON.stringify({
+        rows: rows.length,
+        moreButton: more ? more.textContent.trim() : null,
+        counts,
+        names: rows.map((r) => r.querySelector('.receiver-name').textContent.trim()),
+      });
+    })()`);
+    const allRowsData = JSON.parse(allRows);
+    check("the next group is revealed", allRowsData.rows === 14, `${allRowsData.rows} rows`);
+    check(
+      "the count follows the results",
+      allRowsData.counts.some((line) => line.includes("Showing all 14")),
+      allRowsData.counts.find((line) => line.includes("Showing")) ?? "",
+    );
+    check(
+      "the button is gone once everything is shown",
+      allRowsData.moreButton === null,
+      String(allRowsData.moreButton),
+    );
+    check(
+      "the earlier receivers keep their place",
+      allRowsData.names[0] === firstPageData.firstName,
+      `${firstPageData.firstName} then ${allRowsData.names[0]}`,
+    );
+
+    // Revealing more receivers must not make us ask the same receiver again.
+    const repeated = statusRequests
+      .slice(statusMark)
+      .filter((url) => askedBefore.has(url));
+    check(
+      "revealing more receivers does not ask a receiver for its status twice",
+      repeated.length === 0,
+      repeated.slice(0, 3).join(", ") ||
+        `${statusRequests.length - statusMark} new status requests, none of them a repeat`,
+    );
+
+    // A receiver below the first group still opens its own address.
+    await cdp.eval(`
+      window.__opened = [];
+      window.open = (url) => { window.__opened.push(url); return null; };
+      true
+    `);
+    await cdp.eval(`
+      (() => {
+        const rows = [...document.querySelectorAll('.receiver')];
+        const row = rows[11];
+        if (!row) return 'NO ROW';
+        const button = row.querySelector('button');
+        if (!button) return 'NO BUTTON';
+        button.click();
+        return 'clicked';
+      })()
+    `);
+    await sleep(500);
+    const deepUrl = JSON.parse(await cdp.eval(`JSON.stringify(window.__opened ?? [])`))[0] ?? "";
+    check(
+      "a receiver further down the list opens its own address",
+      deepUrl.startsWith("http://many-12.example:8073/?f=14200usbz10"),
+      deepUrl,
+    );
+
+    // The orderings really reorder the list.
+    await cdp.eval(`
+      (() => {
+        const select = document.getElementById('sort-receivers');
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+        setter.call(select, 'users');
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      })()
+    `);
+    await sleep(600);
+    const resorted = await cdp.eval(
+      `[...document.querySelectorAll('.receiver-name')].map((n) => n.textContent.trim()).slice(0, 3).join(' | ')`,
+    );
+    check(
+      "choosing an ordering changes the order of the list",
+      resorted !== firstPageData.firstNames.join(" | "),
+      `${firstPageData.firstNames.join(" | ")} then ${resorted}`,
+    );
+
+    directoryPayload = FIXTURE;
 
     // ------------------------------------------------------------- mobile
     directoryMode = "ok";

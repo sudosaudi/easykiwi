@@ -417,6 +417,44 @@ a:hover {
   font-size: 1.05rem;
 }
 
+.list-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 2rem 0 0.75rem;
+}
+
+.list-header .section-heading {
+  margin: 0;
+}
+
+.sort-control {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.sort-control label {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.sort-control select {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: inherit;
+}
+
+.btn-more {
+  margin: 0 0 1rem;
+}
+
 /* -------------------------------------------------------------- receivers */
 
 .receivers {

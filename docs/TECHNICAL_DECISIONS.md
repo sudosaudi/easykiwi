@@ -151,10 +151,33 @@ Our rules:
   operator published it for, and it costs them nothing.
 - **We only read `/status` when `ext_api` is greater than zero.** No published policy is
   treated the same as "web only".
-- **We only read the status of the receivers on screen** (at most five), once per
-  choice, with a four second timeout. We never poll in a loop, and we never probe a
-  host that is not in the public directory.
+- **We only read the status of the receivers on screen** (ten at a time, and no more
+  than are actually visible), with a four second timeout. We never poll in a loop, and
+  we never probe a host that is not in the public directory.
+- **A receiver is never asked twice.** The status we have read is kept as the visitor
+  reveals more receivers, so revealing another group does not make us ask the first
+  group again.
 - We identify ourselves honestly in the `user-agent` header.
+
+## 4b. Ranking, ordering and paging
+
+Every eligible receiver is ranked before anything is shown: the filters run over the
+whole list, the survivors are ordered, and only then is the list cut down for display.
+That means the first ten are always the top ten of the ranking, and a receiver further
+down is never promoted because it happened to be in the first group.
+
+The default order is free slots, then signal strength, then how many listeners, then
+uptime. Three other orderings are offered - most free slots, strongest reported
+signal, fewest listeners - and each falls back to the default order when two
+receivers tie, so the list is always deterministic.
+
+A receiver that does not publish a figure sorts **last** in the ordering that needs
+it. An unknown figure is not a measurement of zero, and it is never given an
+advantage over a receiver that has published one.
+
+The display shows ten receivers at a time, with a button that reveals the next ten.
+The button disappears once everything is shown, and the count under the list always
+reports the real numbers.
 
 ## 5. Availability is reported in four different levels
 

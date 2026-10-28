@@ -83,6 +83,21 @@ export function reasonsFor(receiver: Receiver): string[] {
   return reasons;
 }
 
+/** How the results can be ordered. */
+export type SortKey = "best" | "slots" | "snr" | "users";
+
+/** The orderings offered in the interface. */
+export const SORT_OPTIONS: Array<{ value: SortKey; label: string }> = [
+  { value: "best", label: "Best matches" },
+  { value: "slots", label: "Most free slots" },
+  { value: "snr", label: "Strongest reported signal" },
+  { value: "users", label: "Fewest listeners" },
+];
+
+/**
+ * The default order: free slots, then signal strength, then how many people
+ * are listening, then how long the receiver has been up.
+ */
 function compareRanked(a: RankedReceiver, b: RankedReceiver): number {
   const aSlots = a.receiver.freeSlots ?? -1;
   const bSlots = b.receiver.freeSlots ?? -1;
@@ -103,6 +118,53 @@ function compareRanked(a: RankedReceiver, b: RankedReceiver): number {
   return a.receiver.name.localeCompare(b.receiver.name);
 }
 
+/**
+ * Compare by a directory figure.
+ *
+ * A receiver that does not publish the figure sorts **last**: an unknown
+ * value is not a measurement of zero, and it must not win a comparison it
+ * cannot take part in. Ties fall back to the default order, so the list is
+ * always deterministic.
+ */
+function compareBy(
+  a: RankedReceiver,
+  b: RankedReceiver,
+  value: (entry: RankedReceiver) => number | null,
+  better: (a: number, b: number) => number,
+): number {
+  const left = value(a);
+  const right = value(b);
+
+  if (left === null && right === null) return compareRanked(a, b);
+  if (left === null) return 1;
+  if (right === null) return -1;
+  if (left !== right) return better(left, right);
+
+  return compareRanked(a, b);
+}
+
+/** Most directory-reported free slots first. */
+function compareBySlots(a: RankedReceiver, b: RankedReceiver): number {
+  return compareBy(a, b, (entry) => entry.receiver.freeSlots, (left, right) => right - left);
+}
+
+/** Strongest directory-reported signal first. */
+function compareBySnr(a: RankedReceiver, b: RankedReceiver): number {
+  return compareBy(a, b, (entry) => entry.receiver.snrDb, (left, right) => right - left);
+}
+
+/** Fewest directory-reported listeners first. */
+function compareByListeners(a: RankedReceiver, b: RankedReceiver): number {
+  return compareBy(a, b, (entry) => entry.receiver.users, (left, right) => left - right);
+}
+
+const COMPARATORS: Record<SortKey, (a: RankedReceiver, b: RankedReceiver) => number> = {
+  best: compareRanked,
+  slots: compareBySlots,
+  snr: compareBySnr,
+  users: compareByListeners,
+};
+
 /** How the receivers should be picked. */
 export interface SelectOptions {
   /** How many receivers to return. 0 means "all of them". */
@@ -111,6 +173,8 @@ export interface SelectOptions {
   preferQuiet?: boolean;
   /** Only receivers whose published location is in this region. */
   region?: Region | null;
+  /** The order to put them in. The default order is the best match. */
+  sort?: SortKey;
 }
 
 /**
@@ -123,7 +187,7 @@ export function selectReceivers(
   frequencyKHz: number,
   options: SelectOptions = {},
 ): RankedReceiver[] {
-  const { limit = 5, preferQuiet = false, region = null } = options;
+  const { limit = 5, preferQuiet = false, region = null, sort = "best" } = options;
   const frequencyHz = frequencyKHz * 1000;
 
   let usable = receivers.filter(
@@ -138,8 +202,10 @@ export function selectReceivers(
     if (empty.length > 0) usable = empty;
   }
 
+  // Every eligible receiver is ranked, and only then is the list cut down.
+  // Slicing before sorting would hide the better matches further down.
   const ranked = usable.map((receiver) => ({ receiver, reasons: reasonsFor(receiver) }));
-  ranked.sort(compareRanked);
+  ranked.sort(COMPARATORS[sort]);
 
   return limit > 0 ? ranked.slice(0, limit) : ranked;
 }

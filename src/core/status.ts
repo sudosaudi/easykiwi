@@ -166,6 +166,21 @@ export interface AvailabilityView {
   detail: string;
 }
 
+/** Where the information about a receiver came from. */
+export interface DataSource {
+  /** "live" is the directory itself; "snapshot" is the copy shipped with the app. */
+  kind: "live" | "snapshot";
+  /** The date the data describes, when we know it. */
+  asOf: string | null;
+}
+
+/** A short phrase for where the data came from. */
+function sourcePhrase(source: DataSource | undefined): string {
+  if (!source || source.kind === "live") return "The public directory";
+  const date = source.asOf ? ` from ${source.asOf}` : "";
+  return `The copy of the directory saved with this app${date}`;
+}
+
 /**
  * Work out what we can honestly say about a receiver.
  *
@@ -176,6 +191,7 @@ export function availabilityOf(
   receiver: Receiver,
   live: LiveStatus | null,
   attempted = false,
+  source?: DataSource,
 ): AvailabilityView {
   if (live) {
     if (live.online === false) {
@@ -209,17 +225,19 @@ export function availabilityOf(
     };
   }
 
+  const phrase = sourcePhrase(source);
+
   if (receiver.directoryState === "active") {
     return {
       level: "reported-online",
       label: "Reported online",
-      detail: "The public directory lists this receiver as active. We did not check it ourselves.",
+      detail: `${phrase} lists this receiver as active. We did not check it ourselves.`,
     };
   }
 
   return {
     level: "listed",
     label: "In the directory",
-    detail: "The public directory lists this receiver, but does not say whether it is running.",
+    detail: `${phrase} lists this receiver, but does not say whether it is running.`,
   };
 }

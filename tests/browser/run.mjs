@@ -33,6 +33,16 @@ const PREVIEW_PORT = 4173;
 const FIXTURE = JSON.parse(readFileSync(resolve(HERE, "../fixtures/directory.json"), "utf8"));
 
 /** The status document a real receiver publishes. */
+/** The copy of the list that ships with the application. */
+const SNAPSHOT = {
+  schema: 1,
+  generatedAt: "2026-10-20T06:00:00.000Z",
+  source: "https://files.kiwisdr.com/public/",
+  sourceFetchedAt: "2026-10-20T05:00:00.000Z",
+  receiverCount: FIXTURE.receivers.length,
+  receivers: FIXTURE.receivers,
+};
+
 const STATUS_DOCUMENT = [
   "status=active",
   "offline=no",
@@ -73,9 +83,12 @@ async function main() {
   // "ok"  - the directory answers with the fixture
   // "fail" - the directory is down
   let directoryMode = "ok";
+  let snapshotMode = "ok";
   await cdp.send("Fetch.enable", {
     patterns: [
       { urlPattern: "*cdn.aethersdr.com/kiwi.json*", requestStage: "Request" },
+      { urlPattern: "*files.kiwisdr.com/public/kiwi.json*", requestStage: "Request" },
+      { urlPattern: "*receivers.snapshot.json*", requestStage: "Request" },
       { urlPattern: "*://test-*.example:8073/status*", requestStage: "Request" },
     ],
   });
@@ -87,6 +100,13 @@ async function main() {
 
     if (url.includes("/status")) {
       body = STATUS_DOCUMENT;
+    } else if (url.includes("receivers.snapshot.json")) {
+      if (snapshotMode === "missing") {
+        status = 404;
+        body = JSON.stringify({ error: "No saved copy." });
+      } else {
+        body = JSON.stringify(SNAPSHOT);
+      }
     } else if (directoryMode === "fail") {
       status = 502;
       body = JSON.stringify({ error: "The directory is unavailable." });
@@ -327,11 +347,11 @@ async function main() {
     );
     check(
       "a directory that is down is never mistaken for an empty result",
-      outage.includes("could not reach") || outage.includes("newer list"),
+      outage.includes("could not reach") || outage.includes("newer list") || outage.includes("saved copy"),
       outage,
     );
 
-    // The saved copy must still be usable while the directory is down.
+    // The copy in the browser must still be usable while the directory is down.
     await cdp.eval(`
       (() => {
         const card = [...document.querySelectorAll('.card')].find((c) => c.textContent.includes('20 m amateur band'));
@@ -345,22 +365,75 @@ async function main() {
     const outageRows = await cdp.eval(`document.querySelectorAll('.receiver').length`);
     check("the saved copy is still usable while the directory is down", outageRows >= 1, `${outageRows} rows`);
 
-    // --------------------------------------- the directory is down, no cache
+    // --------------------- the directory is down, and no copy in the browser
+    await cdp.eval(`window.localStorage.clear(); true`);
+    await cdp.send("Page.navigate", { url: BASE });
+    await waitFor(cdp, `document.querySelector('.notice-warning') !== null`, 30_000);
+
+    const savedCopy = await cdp.eval(
+      `document.querySelector('.notice-warning .notice-title')?.textContent?.trim() ?? ''`,
+    );
+    check(
+      "without a copy in the browser, the one shipped with the app is used",
+      savedCopy.includes("saved copy"),
+      savedCopy,
+    );
+
+    const savedCopyBody = await cdp.eval(
+      `document.querySelector('.notice-warning .notice-body')?.textContent?.replace(/\\s+/g,' ').trim() ?? ''`,
+    );
+    check(
+      "the saved copy is shown with the date it was made, and is not passed off as live",
+      /2026/.test(savedCopyBody) && /could not be reached/i.test(savedCopyBody),
+      savedCopyBody.slice(0, 120),
+    );
+
+    const savedCopyRows = await cdp.eval(`
+      (() => {
+        const card = [...document.querySelectorAll('.card')].find((c) => c.textContent.includes('20 m amateur band'));
+        const button = card ? [...card.querySelectorAll('button')].find((b) => b.textContent.includes('Find a receiver')) : null;
+        if (button) button.click();
+        return true;
+      })()
+    `);
+    void savedCopyRows;
+    await waitFor(cdp, `document.querySelectorAll('.receiver').length > 0`, 15_000);
+    const savedCopyReceiverCount = await cdp.eval(`document.querySelectorAll('.receiver').length`);
+    check(
+      "the shipped copy still gives the visitor real receiver choices",
+      savedCopyReceiverCount >= 1,
+      `${savedCopyReceiverCount} receivers`,
+    );
+
+    // ------------- the directory is down, and there is no copy at all
+    snapshotMode = "missing";
     await cdp.eval(`window.localStorage.clear(); true`);
     await cdp.send("Page.navigate", { url: BASE });
     await waitFor(cdp, `document.querySelector('.notice-error') !== null`, 30_000);
+
     const noCache = await cdp.eval(
       `document.querySelector('.notice-error .notice-title')?.textContent?.trim() ?? ''`,
     );
-    check("without a saved copy the failure is stated plainly", noCache.includes("could not reach"), noCache);
+    check("without any copy the failure is stated plainly", noCache.includes("could not reach"), noCache);
+
+    const noCacheBody = await cdp.eval(
+      `document.querySelector('.notice-error .notice-body')?.textContent?.replace(/\\s+/g,' ').trim() ?? ''`,
+    );
+    check(
+      "the failure names what was tried and what to do about it",
+      noCacheBody.includes("cdn.aethersdr.com") && noCacheBody.includes("content blocker"),
+      noCacheBody.slice(0, 140),
+    );
 
     const noCacheRows = await cdp.eval(`document.querySelectorAll('.receiver').length`);
-    check("without a saved copy there are no receivers to show", noCacheRows === 0, `${noCacheRows} rows`);
+    check("without any copy there are no receivers to show", noCacheRows === 0, `${noCacheRows} rows`);
 
     const retry = await cdp.eval(
       `[...document.querySelectorAll('button')].some((b) => b.textContent.includes('Try again'))`,
     );
     check("the visitor is offered another try", retry === true);
+
+    snapshotMode = "ok";
 
     // ------------------------------------------------------------- mobile
     directoryMode = "ok";

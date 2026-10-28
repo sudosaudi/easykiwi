@@ -1,4 +1,4 @@
-import { availabilityOf, type LiveStatus } from "../core/status";
+import { availabilityOf, type DataSource, type LiveStatus } from "../core/status";
 import type { RankedReceiver, Receiver } from "../core/types";
 
 /** One receiver, as a row. */
@@ -6,17 +6,19 @@ function ReceiverRow({
   ranked,
   live,
   attempted,
+  dataSource,
   buildUrl,
   onListen,
 }: {
   ranked: RankedReceiver;
   live: LiveStatus | null | undefined;
   attempted: boolean;
+  dataSource: DataSource;
   buildUrl: (receiver: Receiver) => string;
   onListen: (receiver: Receiver) => void;
 }) {
   const { receiver, reasons } = ranked;
-  const availability = availabilityOf(receiver, live ?? null, attempted);
+  const availability = availabilityOf(receiver, live ?? null, attempted, dataSource);
 
   // Many operators put the place in the name as well. Say it once.
   const showLocation =
@@ -61,12 +63,14 @@ export function ReceiverList({
   ranked,
   statuses,
   attempted,
+  dataSource,
   buildUrl,
   onListen,
 }: {
   ranked: RankedReceiver[];
   statuses: Map<string, LiveStatus>;
   attempted: Set<string>;
+  dataSource: DataSource;
   buildUrl: (receiver: Receiver) => string;
   onListen: (receiver: Receiver) => void;
 }) {
@@ -78,6 +82,7 @@ export function ReceiverList({
           ranked={entry}
           live={statuses.get(entry.receiver.id)}
           attempted={attempted.has(entry.receiver.id)}
+          dataSource={dataSource}
           buildUrl={buildUrl}
           onListen={onListen}
         />

@@ -14,7 +14,9 @@
     "test:watch": "vitest",
     "test:browser": "node tests/browser/run.mjs",
     "verify:live": "tsx scripts/verify-live.ts",
-    "screenshots": "node scripts/screenshot.mjs"
+    "screenshots": "node scripts/screenshot.mjs",
+    "refresh:snapshot": "tsx scripts/refresh-snapshot.ts",
+    "verify:audio": "tsx scripts/verify-audio.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

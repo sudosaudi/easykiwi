@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { browserStorage } from "../core/cache";
 import {
-  browserStorage,
-  cacheAgeMs,
-  isFresh,
-  readCache,
-  writeCache,
-} from "../core/cache";
-import { fetchDirectory } from "../core/directory";
-import { normalizeDirectory } from "../core/normalize";
+  loadDirectory,
+  readCachedDirectory,
+  type CachedDirectoryView,
+  type DataOrigin,
+} from "../core/loadDirectory";
 import type { Receiver } from "../core/types";
 
 export type DirectoryState = "loading" | "ready" | "error";
@@ -17,14 +15,18 @@ export interface ReceiversResult {
   state: DirectoryState;
   /** The receivers we can offer. */
   receivers: Receiver[];
-  /** When the list was generated, if the upstream document says so. */
-  fetchedAt: string | null;
-  /** True when we are showing a cached copy instead of a fresh download. */
+  /** Where the list came from. */
+  origin: DataOrigin | null;
+  /** The date the data describes, when we know it. */
+  asOf: string | null;
+  /** True when we are showing a copy instead of a fresh download. */
   stale: boolean;
   /** How old the copy we are showing is, in milliseconds. */
   ageMs: number | null;
   /** Why the last attempt failed, when it did. */
   error: string | null;
+  /** The sources that did not answer. */
+  failures: Array<{ sourceId: string; url: string; reason: string }>;
   /** How many records in the document we could not use. */
   skipped: number;
   /** Try the download again. */
@@ -34,21 +36,20 @@ export interface ReceiversResult {
 /**
  * Load the public receiver directory.
  *
- * The order of business:
- *
- * 1. A fresh cached copy is used straight away, and refreshed in the
- *    background.
- * 2. An older cached copy is shown straight away, clearly labelled as old,
- *    while we try for a newer one.
- * 3. A failed download never destroys a cached copy.
+ * A copy saved in the browser is shown straight away while the fresh list is
+ * fetched, so a returning visitor never waits on a slow network.
  */
 export function useReceivers(): ReceiversResult {
   const [state, setState] = useState<DirectoryState>("loading");
   const [receivers, setReceivers] = useState<Receiver[]>([]);
-  const [fetchedAt, setFetchedAt] = useState<string | null>(null);
+  const [origin, setOrigin] = useState<DataOrigin | null>(null);
+  const [asOf, setAsOf] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [ageMs, setAgeMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failures, setFailures] = useState<Array<{ sourceId: string; url: string; reason: string }>>(
+    [],
+  );
   const [skipped, setSkipped] = useState(0);
 
   const storage = browserStorage();
@@ -57,51 +58,31 @@ export function useReceivers(): ReceiversResult {
   const load = useCallback(async () => {
     setState("loading");
     setError(null);
+    setFailures([]);
 
-    const cached = readCache(storage);
+    // Show the copy we already have, straight away, if we have one.
+    const cached: CachedDirectoryView | null = readCachedDirectory(storage);
     if (cached) {
-      const normalised = normalizeDirectory(cached.payload);
-      setReceivers(normalised.receivers);
-      setFetchedAt(normalised.fetchedAt);
-      setSkipped(normalised.skipped);
-      setAgeMs(cacheAgeMs(cached));
-      setStale(!isFresh(cached));
+      setReceivers(cached.receivers);
+      setAsOf(cached.asOf);
+      setAgeMs(cached.ageMs);
+      setStale(cached.stale);
+      setOrigin("cache");
+      setSkipped(cached.skipped);
       setState("ready");
     }
 
-    try {
-      const download = await fetchDirectory();
-      const normalised = normalizeDirectory(download.payload);
+    const result = await loadDirectory({ storage });
 
-      if (normalised.receivers.length === 0) {
-        // An empty document is a failed download, not an empty directory.
-        throw new Error("The receiver directory came back with no receivers in it.");
-      }
-
-      // Only replace what we are showing when the download is actually usable.
-      writeCache(storage, download.payload, download.receivedAt);
-      setReceivers(normalised.receivers);
-      setFetchedAt(normalised.fetchedAt);
-      setSkipped(normalised.skipped);
-      setAgeMs(
-        cacheAgeMs({ savedAt: download.receivedAt, payload: download.payload }, download.receivedAt),
-      );
-      setStale(false);
-      setState("ready");
-      setError(null);
-    } catch (cause) {
-      const message =
-        cause instanceof Error ? cause.message : "The receiver directory could not be reached.";
-      if (cached) {
-        // Keep showing the copy we have, and say plainly that it is old.
-        setStale(true);
-        setState("ready");
-        setError(message);
-      } else {
-        setState("error");
-        setError(message);
-      }
-    }
+    setReceivers(result.receivers);
+    setOrigin(result.origin);
+    setAsOf(result.asOf);
+    setStale(result.stale);
+    setAgeMs(result.ageMs);
+    setError(result.error);
+    setFailures(result.failures);
+    setSkipped(result.skipped);
+    setState(result.state);
   }, [storage]);
 
   useEffect(() => {
@@ -113,10 +94,12 @@ export function useReceivers(): ReceiversResult {
   return {
     state,
     receivers,
-    fetchedAt,
+    origin,
+    asOf,
     stale,
     ageMs,
     error,
+    failures,
     skipped,
     retry: () => {
       void load();

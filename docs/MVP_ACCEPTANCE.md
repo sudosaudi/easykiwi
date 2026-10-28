@@ -1,0 +1,213 @@
+# MVP acceptance
+
+What has actually been verified about EasyKiwi's listening journey, what has not, and
+how you can check the rest yourself in about five minutes.
+
+Everything below was measured on this machine on **28 October 2026**, against the real
+public receiver directory and real receivers. The commands that produced each result
+are named, so you can repeat them.
+
+---
+
+## 1. The six outcomes, and where each one stands
+
+These are separate things, and they are listed separately on purpose. "The URL is
+correct" is not "the audio works", and "the audio transport connects" is not "a person
+can hear a broadcast".
+
+| # | Outcome | Status | Evidence |
+| --- | --- | --- | --- |
+| **A** | The receiver list can be retrieved | **Verified, with a resilience fix** | `npm run verify:live` reads the live list (876 usable receivers, 0 unusable). The first version of this app had a single source and failed outright in one visitor's browser; see section 3. |
+| **B** | Suitable receivers are selected | **Verified** | 147 unit tests, including the frequency coverage, the hard filters and the ordering; plus `npm run verify:live`, which selects 3 candidates for the 20 m band and opens one. |
+| **C** | The tuning URL is constructed correctly | **Verified** | Every preset is round-tripped through a faithful copy of the upstream parser (`src/core/kiwiUrl.ts`, `tests/kiwiUrl.test.ts`), and the live script opens the address it builds. |
+| **D** | A real receiver loads the intended frequency and mode | **Verified** | `npm run verify:live` and `npm run verify:audio`: the receiver's own page reports `14200.00 kHz`, mode `usb`, zoom `10` after opening our URL. Also verified at 10.000 MHz AM (WWV) and at 14.900 MHz USB. |
+| **E** | The receiver's audio transport connects | **Verified at the protocol level** | `npm run verify:audio`: the WebSocket to the receiver's audio stream completes the handshake with **101 Switching Protocols**, **405 frames** arrive, the page reports `audio_running = true`, and its sample counter grows (19,680 → 91,680 samples in six seconds). |
+| **F** | Actual radio audio is audible to a person | **NOT verified here** | A headless browser has no loudspeaker. See section 4 for the manual procedure. |
+
+### What E does and does not prove
+
+E proves that the receiver is sending audio to the browser and that the browser's audio
+pipeline is running and consuming it. It does **not** prove that a broadcast is present in
+those samples: a receiver's own noise floor is never digital silence, so "samples
+arrived" and "there is a signal on this frequency" are different statements. The
+measurement is reported as transport evidence, never as reception evidence.
+
+---
+
+## 2. Why F is not verified here, precisely
+
+1. **No audio device.** The verification runs in headless Chrome, which has no
+   loudspeaker and no sound card. Nothing in it can establish what a person would hear.
+2. **Autoplay behaves differently in headless Chrome.** The receiver shows a
+   full-screen "Click to start KiwiSDR" overlay whenever the page's audio context is
+   suspended, and a normal browser suspends it until you interact with the page. Headless
+   Chrome does not enforce that in the same way, so the overlay is **not** shown there.
+   Its absence in headless Chrome is therefore not evidence about a normal browser, and
+   it is not treated as such.
+3. **Propagation is out of our hands.** Whether a particular broadcast is audible at your
+   location at your time depends on the ionosphere, the transmitter and the receiver
+   site. That is why the manual procedure below uses the WWV time signal, which
+   transmits continuously, and why "I cannot hear WWV" is not by itself proof of an
+   application fault.
+
+---
+
+## 3. What was changed after the first report
+
+The first version of this application read the receiver list from one address only:
+`https://cdn.aethersdr.com/kiwi.json`. A visitor whose browser cannot reach that
+address - because of a content blocker, a privacy browser, or a filtered network - got
+an error page and no receivers at all. That was reported from real use.
+
+The fix, all of it inside the existing architecture:
+
+| Change | Where |
+| --- | --- |
+| The list is read from a **chain of sources**: the AetherSDR copy, then the KiwiSDR project's own copy, then the copy that ships with the app | `src/core/directory.ts` |
+| The secondary source gets a shorter timeout (5 s) so an unreachable endpoint does not hold the page up | `src/core/directory.ts` |
+| A **saved copy of the list ships with the app** (`public/receivers.snapshot.json`, 868 receivers, 352 kB) and is used when no live source answers | `src/core/snapshot.ts`, `scripts/refresh-snapshot.ts` |
+| The saved copy is **only ever written from a download that was validated**; a failed, empty or malformed download leaves the existing file exactly as it was | `src/core/snapshot.ts` (pure, unit-tested) |
+| The saved copy is **visibly different** from live data: a banner says so and shows the date it was made, and the per-receiver wording says "the copy of the directory saved with this app" | `src/App.tsx`, `src/core/status.ts` |
+| When everything fails, the message **names the addresses that were tried, why they failed, and what to do about it** | `src/core/loadDirectory.ts` |
+| The receiver list can be refreshed with `npm run refresh:snapshot` | `scripts/refresh-snapshot.ts` |
+
+The order the application uses is: live list → the copy in this browser → the copy that
+ships with the app. Whichever copy is shown is labelled, and the shipped copy is never
+presented as live receiver status.
+
+---
+
+## 4. The manual acceptance test (about five minutes)
+
+This is the part that closes outcome F. It needs a desktop browser, a phone (optional
+but worth doing), and headphones.
+
+### 4.1 Start the application
+
+```bash
+cd /home/abdul/Dropbox/AbdulOS/KiwiGO
+npm install          # only the first time
+npm run dev
+```
+
+The terminal prints the address to open. On this machine that was
+`http://localhost:5173/`.
+
+> **The network address changes with your network.** The same server was also reachable
+> at `http://192.168.0.195:5173/` when this was written, but that address belongs to
+> this computer's current network configuration - it will change if you join a different
+> network, and `localhost` only ever means "the computer you are sitting at". To use
+> your phone, start the server with `npm run dev -- --host 0.0.0.0` and open the
+> "Network" address the terminal prints.
+
+### 4.2 Choose something to listen to
+
+1. The page opens on **"What would you like to listen to?"** with a list of choices.
+2. Pick **"WWV time signal (10 MHz)"**.
+   - It shows **10.000 MHz** and **AM** on screen.
+   - WWV transmits a steady tone continuously and announces the time on the minute, so
+     it is the easiest thing in the world to confirm with your ears.
+   - If you would rather listen to people talking, pick **"20 m amateur band"** instead -
+     but that band is quiet in daylight, and whether you hear voices depends on
+     propagation, not on the application.
+3. The page lists a few receivers. Each row says what is known about it.
+
+### 4.3 Open a receiver
+
+1. Press **Listen** on the first row.
+2. A new tab opens on the receiver's own page.
+3. **Check the frequency it shows.** It must read `10.000` MHz and the mode must be
+   `AM`. If it does not, the application is at fault - note the address in the bar and
+   report it.
+4. **Look for a ▶ button, or the words "Click to start KiwiSDR".**
+   - Browsers only allow a page to make sound after you have interacted with it, and a
+   page opened in a new tab has not been interacted with. When you see the ▶ button,
+     **click it once** and the sound starts. This is the single most common reason for
+     "it opened but there is no sound".
+   - If there is no ▶ button, the page is already allowed to play.
+5. **Wait up to a minute** for the tone, and listen for the spoken time announcement on
+   the minute.
+6. Turn the volume up on the receiver's own page if it is quiet - the volume slider is in
+   the top bar of the KiwiSDR interface.
+
+### 4.4 On a phone
+
+1. Start the server with `npm run dev -- --host 0.0.0.0`.
+2. Open the "Network" address it prints, in the phone's browser.
+3. Do the same steps. The receiver's own page asks for a **tap** to start on a phone.
+
+### 4.5 What to record
+
+| What | Where |
+| --- | --- |
+| The date and time of the test | - |
+| The browser and its version | - |
+| The choice you picked (WWV / 20 m) | - |
+| The receiver's name and its address | the receiver's own page, and the app's row |
+| The frequency and mode the receiver showed | the receiver's page, top left |
+| Whether a ▶ / "Click to start" button appeared | yes / no |
+| Whether you heard anything, and what | e.g. "steady tone, time announced at 14:03" |
+| If nothing: which of the checks below you tried | - |
+
+### 4.6 If the receiver opened but you heard nothing
+
+Work down this list - it is ordered by how often each cause turns out to be the reason:
+
+1. **Is it tuned?** The receiver's page must show `10.000` and `AM`.
+2. **Is there a ▶ button?** Click it. A new tab always needs one click.
+3. **Is the tab muted?** Check the tab's speaker icon, and the volume slider in the
+   receiver's own top bar.
+4. **Is the receiver actually running?** The app's row says *Confirmed available*,
+   *Reported online*, or *Status not confirmed*. "Not confirmed" means we could not
+   check - try the next receiver.
+5. **Try another receiver.** Two or three of the five rows are usually busy, asleep or
+   unreachable from your network.
+6. **Try a different frequency.** If you picked 20 m and the band is closed for the
+   day, move to WWV, which is always on. If WWV is also silent everywhere, the problem
+   is not the band.
+
+### 4.7 A receiver problem, or an application problem?
+
+| Symptom | Most likely | How to tell |
+| --- | --- | --- |
+| The app shows no receivers at all, or an error about the receiver list | your network or a content blocker | the error message now names the addresses it tried; try a different network, or allow `cdn.aethersdr.com` in your blocker |
+| The app lists receivers, but every one fails to open | the receivers are unreachable from your network | try the address of a receiver directly in your browser - if that fails too, it is not the app |
+| The receiver opens but shows the wrong frequency | **an application fault** | the app builds the address; note it and report it |
+| The receiver opens, is tuned correctly, but is silent | usually the ▶ button, the volume, or a dead receiver | follow 4.6 |
+| The receiver opens, is tuned correctly, and you hear a tone | **the application works** | - |
+
+---
+
+## 5. The status of the whole thing
+
+**CONDITIONALLY VERIFIED.**
+
+- Outcomes **A to E** are verified, with evidence and repeatable commands.
+- Outcome **F** - a person hearing radio - has **not** been verified in this
+  environment, for the reasons given in section 2: there is no audio device, and
+  headless Chrome does not reproduce a normal browser's autoplay behaviour.
+- The manual procedure in section 4 is short, and it is the only remaining step.
+  If it succeeds, the status becomes **VERIFIED**.
+
+One honest caveat about the evidence for E: the samples a receiver delivers include its
+own noise floor, so the measurements prove the transport works and the pipeline is
+running, not that a broadcast was in the audio at that moment. Only a listener can
+settle that, which is exactly why the procedure above exists.
+
+---
+
+## 6. The checks that were run, and what they said
+
+Every command below was executed on this machine; the results are the ones recorded in
+the final report.
+
+| Command | Result |
+| --- | --- |
+| `npm run lint` | clean |
+| `npm run typecheck` | clean |
+| `npm test` | 147 passed (8 files) - 122 from the first build, 25 added for the fallback behaviour |
+| `npm run build` | built; 254 kB of JavaScript (80 kB gzipped) |
+| `npm run test:browser` | 34 of 34 checks passed - the journey, the fallback states, the phone and tablet sizes, accessibility |
+| `npm run verify:live` | passed - directory, status page, and a receiver opened and tuned |
+| `npm run verify:audio` | passed - handshake 101, 405 frames, `audio_running = true`, sample counter growing |
+| `npm run refresh:snapshot` | wrote `public/receivers.snapshot.json`: 868 receivers, 352 kB |

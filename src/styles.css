@@ -433,6 +433,15 @@ a:hover {
   margin: 0.15rem 0 0.4rem;
 }
 
+.listen-note {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  background: var(--surface-sunk);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 0.9rem;
+  margin: 0 0 1rem;
+}
+
 /* --------------------------------------------------------------- notices */
 
 .notice {

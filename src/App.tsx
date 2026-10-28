@@ -10,6 +10,7 @@ import { parseRequest } from "./core/parse";
 import { getPreset, type Preset } from "./core/presets";
 import type { Region } from "./core/regions";
 import { selectReceivers } from "./core/select";
+import { describeSnapshotDate } from "./core/snapshot";
 import type { Mode, Receiver } from "./core/types";
 import { useLiveStatus } from "./hooks/useLiveStatus";
 import { useReceivers } from "./hooks/useReceivers";
@@ -184,7 +185,7 @@ export default function App() {
       return (
         <Notice
           tone="error"
-          title="We could not reach the receiver directory"
+          title="We could not reach the receiver list"
           action={
             <button type="button" className="btn" onClick={directory.retry}>
               Try again
@@ -195,10 +196,23 @@ export default function App() {
             {directory.error ??
               "The public list of receivers is not answering right now, so we cannot show you one."}
           </p>
+        </Notice>
+      );
+    }
+    if (directory.origin === "snapshot") {
+      return (
+        <Notice tone="warning" title="This is a saved copy of the receiver list">
           <p>
-            Nothing is wrong with your setup - the service that lists the receivers is the part
-            that is down. Please try again in a moment.
+            The live list of receivers could not be reached, so we are showing the copy that
+            comes with this app
+            {directory.asOf ? `, made on ${describeSnapshotDate(directory.asOf)}` : ""}. The
+            receivers, and how many free slots they had, are as they were then.
           </p>
+          {directory.failures.length > 0 ? (
+            <p className="muted small">
+              We tried {directory.failures.map((failure) => failure.url).join(", ")}.
+            </p>
+          ) : null}
         </Notice>
       );
     }
@@ -220,12 +234,12 @@ export default function App() {
         >
           <p>
             {old
-              ? "We could not reach the receiver directory, so we are showing the copy we saved "
-              : "The directory did not answer, so we are still showing the copy we saved "}
+              ? "We could not reach the receiver list, so we are showing the copy we saved "
+              : "The list did not answer, so we are still showing the copy we saved "}
             {directory.ageMs !== null ? describeAge(directory.ageMs) : "earlier"}. The receivers
             listed may have changed.
           </p>
-          {directory.error ? <p className="muted">{directory.error}</p> : null}
+          {directory.error ? <p className="muted small">{directory.error}</p> : null}
         </Notice>
       );
     }
@@ -246,8 +260,12 @@ export default function App() {
         <p className="tagline">Find a radio to listen to. It opens already tuned.</p>
         {directory.state === "ready" && !directory.stale ? (
           <p className="muted small">
-            {directory.receivers.length.toLocaleString()} public receivers in the directory,
-            updated {describeFetchedAt(directory.fetchedAt)}.
+            {directory.receivers.length.toLocaleString()} public receivers in the{" "}
+            {directory.origin === "snapshot" ? "saved copy of the" : ""} directory
+            {directory.origin === "snapshot" && directory.asOf
+              ? `, from ${describeSnapshotDate(directory.asOf)}`
+              : `, updated ${describeFetchedAt(directory.asOf)}`}
+            .
             {directory.skipped > 0 ? ` ${directory.skipped} records were unusable.` : ""}
           </p>
         ) : null}
@@ -402,11 +420,21 @@ export default function App() {
                   attempted={attempted}
                   buildUrl={buildUrl}
                   onListen={handleListen}
+                  dataSource={{
+                    kind: directory.origin === "snapshot" ? "snapshot" : "live",
+                    asOf: directory.asOf,
+                  }}
                 />
                 <p className="muted small">
                   {usable.length.toLocaleString()} receivers in the directory cover this
-                  frequency. We show the {ranked.length} best ones. Press <strong>Listen</strong>{" "}
-                  to open the receiver&apos;s own page in a new tab, already tuned.
+                  frequency. We show the {ranked.length} best ones.
+                </p>
+                <p className="listen-note">
+                  <strong>Listen</strong> opens the receiver&apos;s own page in another tab,
+                  already tuned. Browsers only let a page make sound after you have interacted
+                  with it, so if that page shows a <span aria-hidden="true">&#9654;</span> button
+                  or the words &ldquo;Click to start KiwiSDR&rdquo;, click it once and the sound
+                  starts.
                 </p>
               </>
             )}

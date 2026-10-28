@@ -52,6 +52,8 @@ Then open <http://localhost:5173>.
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no emit |
 | `npm run verify:live` | Live check against the real directory and real receivers |
+| `npm run verify:audio` | Live check of the audio transport and the tuning (see the note below) |
+| `npm run refresh:snapshot` | Refresh the copy of the receiver list that ships with the app |
 | `npm run screenshots` | Write the pictures in `docs/screenshots/` |
 
 ### The browser test
@@ -65,18 +67,47 @@ directory that is down, and a directory that is down when a saved copy exists.
 It needs a Chrome on the machine. It looks for `CHROME_PATH` first, then for a Chromium
 installed by Playwright, then for a system Chrome.
 
-### The live check
+### The live checks
 
-`npm run verify:live` is separate from the test suite on purpose. It reads the real
-public directory, reads a real receiver's status page, opens a real receiver with a
-URL we generated, and reads back the frequency, mode and zoom the page actually settled
-on. It needs a network connection and takes a while, because receivers are slow.
+`npm run verify:live` and `npm run verify:audio` are separate from the test suite on
+purpose. They read the real public directory, read a real receiver's status page, open a
+real receiver with a URL we generated, and read back the frequency, mode and zoom the
+page actually settled on. `verify:audio` also reports the audio transport: the
+WebSocket handshake, how many frames arrived, whether the page's audio pipeline is
+running and whether its sample counter keeps growing.
+
+They need a network connection and take a while, because receivers are slow.
+
+**These are transport and tuning measurements, not proof of reception.** A headless
+browser has no loudspeaker, and the samples a receiver sends include its own noise
+floor, so "the transport works" is not "a broadcast is audible". That last step is
+confirmed by a listener, using the procedure in
+[docs/MVP_ACCEPTANCE.md](docs/MVP_ACCEPTANCE.md).
+
+### The saved copy of the receiver list
+
+The application reads the receiver list from more than one place, because one place is
+not enough:
+
+1. `https://cdn.aethersdr.com/kiwi.json` - the list the KiwiSDR project publishes.
+2. `https://files.kiwisdr.com/public/kiwi.json` - the same list from the project's own
+   site, tried if the first one does not answer.
+3. `public/receivers.snapshot.json` - a copy that ships with the application, used when
+   neither live source can be reached (a content blocker, a privacy browser, a filtered
+   network).
+
+The shipped copy is only ever written from a download that was validated, and it is
+always shown with the date it was made, never as live data. Refresh it with:
+
+```bash
+npm run refresh:snapshot
+```
 
 ## The data we use
 
 | What | Where it comes from | How it is used |
 | --- | --- | --- |
-| The list of public receivers | `https://cdn.aethersdr.com/kiwi.json` - the JSON document the KiwiSDR project publishes, served by the AetherSDR CDN | Which receivers exist, what frequency range each covers, how many slots it has, and so on |
+| The list of public receivers | `https://cdn.aethersdr.com/kiwi.json`, then `https://files.kiwisdr.com/public/kiwi.json`, then the copy in `public/receivers.snapshot.json` | Which receivers exist, what frequency range each covers, how many slots it has, and so on |
 | A receiver's own state | `http://<receiver>/status`, the plain-text status page every KiwiSDR serves | Only for receivers whose operator published an external-API allowance (`ext_api` greater than zero), and only for the few on screen |
 
 We never probe a receiver that has not published an allowance, never poll in a loop,
@@ -222,9 +253,18 @@ docs/              the product brief, technical decisions, legacy audit, screens
   Both are deliberately later.
 - **Only English.** The interface is in English; the receivers themselves are in
   whatever languages they broadcast in.
+- **The audio itself is not verified by the automated checks.** They show that the
+  receiver's audio transport connects and that the tuning is right. Whether a person
+  hears a broadcast is confirmed by listening - see
+  [docs/MVP_ACCEPTANCE.md](docs/MVP_ACCEPTANCE.md).
+- **The shipped copy of the receiver list goes out of date.** It is a fallback, not a
+  live feed; it is refreshed with `npm run refresh:snapshot`.
 
 ## Documentation
 
+- [docs/MVP_ACCEPTANCE.md](docs/MVP_ACCEPTANCE.md) - what has been verified about the
+  listening journey, what has not, and the five-minute manual test you can run to
+  check the rest.
 - [docs/PRODUCT_BRIEF.md](docs/PRODUCT_BRIEF.md) - the problem, the audience, the
   journey, the scope and the rules the product must not break.
 - [docs/TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) - the stack and why, the

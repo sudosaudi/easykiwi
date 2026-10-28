@@ -85,7 +85,8 @@ but worth doing), and headphones.
 ### 4.1 Start the application
 
 ```bash
-cd /home/abdul/Dropbox/AbdulOS/KiwiGO
+git clone <this repository>
+cd easykiwi
 npm install          # only the first time
 npm run dev
 ```
@@ -93,9 +94,9 @@ npm run dev
 The terminal prints the address to open. On this machine that was
 `http://localhost:5173/`.
 
-> **The network address changes with your network.** The same server was also reachable
-> at `http://192.168.0.195:5173/` when this was written, but that address belongs to
-> this computer's current network configuration - it will change if you join a different
+> **The network address changes with your network.** The development server also prints a
+> "Network" address (for example `http://192.168.x.x:5173/`), but that address belongs
+> to the computer's current network configuration - it changes when you join a different
 > network, and `localhost` only ever means "the computer you are sitting at". To use
 > your phone, start the server with `npm run dev -- --host 0.0.0.0` and open the
 > "Network" address the terminal prints.

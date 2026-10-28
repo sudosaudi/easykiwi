@@ -3,11 +3,12 @@
 What the old EasyKiwi project is, what it does well, what went wrong with it, and what
 this rebuild took from it.
 
-The old project lives at `/home/abdul/Dropbox/AbdulOS/easykiwi`. It was treated as
-read-only throughout this rebuild: no file in it was created, changed, moved or deleted,
-and the new project does not import from it or depend on it at run time. `git status` in
-that directory is unchanged from the day the rebuild started (three modified files and
-two untracked files that were already there).
+The old project lives in a separate directory on the author's machine (`easykiwi`,
+a sibling of this repository's working copy). It was treated as read-only throughout this
+rebuild: no file in it was created, changed, moved or deleted, and this project does
+not import from it or depend on it at run time. Its `git status` was unchanged from the
+day the rebuild started (three modified files and two untracked files that were already
+there).
 
 ---
 
@@ -15,7 +16,7 @@ two untracked files that were already there).
 
 | | |
 | --- | --- |
-| Location | `/home/abdul/Dropbox/AbdulOS/easykiwi` |
+| Location | a separate directory, `easykiwi`, outside this repository |
 | Stack | Next.js 16.4.3, React 19.3, Tailwind v4, TypeScript 5, Vitest 5 |
 | Git | 26 commits, branch `feature/redesign-v2`, 78 tracked files |
 | Size | ~9,650 lines across `lib/`, `components/`, `hooks/` and `tests/` |
@@ -104,8 +105,8 @@ out of date and the interface then says something the product cannot back up.
    reads back the frequency, mode and zoom the page ended up on.*
 
 8. **The browser harness had a hard-coded browser path**
-   (`/home/abdul/.cache/ms-playwright/chromium-1243/...`). It works on this machine, but
-   it is not portable.
+   (a fixed `~/.cache/ms-playwright/chromium-<build>/...` path). It works on the machine
+   it was written on, but it is not portable.
 
 9. **The old project depended on hosts that are not reachable from this machine.**
    `api.kiwisdr.org` and `www.kiwisdr.org` do not resolve here, and

@@ -1,3 +1,4 @@
+import { shortAntenna } from "../core/format";
 import { availabilityOf, type DataSource, type LiveStatus } from "../core/status";
 import type { RankedReceiver, Receiver } from "../core/types";
 
@@ -29,6 +30,11 @@ function ReceiverRow({
       <div className="receiver-main">
         <h3 className="receiver-name">{receiver.name}</h3>
         {showLocation ? <p className="receiver-location">{receiver.location}</p> : null}
+  {shortAntenna(receiver.antenna) !== "" ? (
+    <p className="receiver-antenna" title={receiver.antenna}>
+      <span className="receiver-antenna-label">Antenna:</span> {shortAntenna(receiver.antenna)}
+    </p>
+  ) : null}
         <p className="chip-row">
           <span
             className={`chip status status-${availability.level}`}

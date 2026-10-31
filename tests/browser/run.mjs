@@ -19,7 +19,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -70,10 +70,10 @@ function check(name, pass, detail = "") {
 
 async function main() {
   // ------------------------------------------------------------ build + serve
-  if (!existsSync(resolve(ROOT, "dist/index.html"))) {
-    console.log("No build found, building first...");
-    await run("npx", ["vite", "build"], ROOT);
-  }
+  // Always build from the current source. A previous build must never be
+  // mistaken for proof that the bundle contains the latest changes.
+  console.log("Building the current source...");
+  await run("npx", ["vite", "build"], ROOT);
 
   const preview = spawn(
     "npx",

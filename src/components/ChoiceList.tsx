@@ -57,11 +57,14 @@ export function ChoiceList({
   onSearch,
   searchText,
   onSearchTextChange,
+  starterPreset,
 }: {
   onChoose: (preset: Preset) => void;
   onSearch: (text: string) => void;
   searchText: string;
   onSearchTextChange: (text: string) => void;
+  /** The choice offered as a guided first step, when there is one. */
+  starterPreset?: Preset;
 }) {
   return (
     <div className="choices">
@@ -72,6 +75,21 @@ export function ChoiceList({
           pick, and opens one already tuned. You listen on the receiver&rsquo;s own website - we
           do not stream audio ourselves.
         </p>
+        {starterPreset ? (
+          <div className="starter-panel">
+            <strong>First time? Check that radio works.</strong>
+            <p>We suggest starting with WWV, the US government time signal on 10 MHz AM. It transmits
+            a steady tone every minute and reads the time every full minute. If you can hear the tone
+            clearly, the receiver you are listening through is working.</p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => onChoose(starterPreset)}
+            >
+              Open WWV
+            </button>
+          </div>
+        ) : null}
 
         <SearchForm
           searchText={searchText}

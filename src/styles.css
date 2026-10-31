@@ -491,6 +491,16 @@ a:hover {
   margin: 0.15rem 0 0.4rem;
 }
 
+.receiver-antenna {
+  color: var(--ink-faint);
+  font-size: 0.85rem;
+  margin: 0.15rem 0 0.4rem;
+}
+
+.receiver-antenna-label {
+  font-weight: 600;
+}
+
 .listen-note {
   color: var(--ink-soft);
   font-size: 0.9rem;

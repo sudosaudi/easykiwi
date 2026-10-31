@@ -111,6 +111,9 @@ export default function App() {
 
   const { statuses, attempted } = useLiveStatus(ranked.map((entry) => entry.receiver));
 
+  // The guided first step: the one signal that transmits continuously, all year.
+  const starterPreset = getPreset("wwv-10");
+
   const buildUrl = (receiver: Receiver): string =>
     buildTuningUrl(receiver, {
       frequencyKHz: frequencyKHz ?? 0,
@@ -359,6 +362,7 @@ export default function App() {
             onSearch={handleSearch}
             searchText={searchText}
             onSearchTextChange={setSearchText}
+            starterPreset={starterPreset}
           />
         ) : (
           <section className="selection" aria-labelledby="selection-heading">

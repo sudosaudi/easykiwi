@@ -59,8 +59,8 @@ EasyKiwi shows the receivers from the public directory whose advertised bands co
 frequency. Each row gives you:
 
 - the receiver's name and the place its operator publishes;
-- **what is known about it right now** - see [1.3](#13-what-the-status-labels-mean);
-- the figures the directory publishes for it - see [1.2](#12-the-figures-on-a-receiver-row);
+- **what is known about it right now** - see [1.4](#14-what-the-status-labels-mean);
+- the figures the directory publishes for it - see [1.3](#13-the-figures-on-a-receiver-row);
 - a **Listen** button.
 
 ### 5. Reveal more receivers if you want to
@@ -71,7 +71,7 @@ receivers."* Keep pressing it until the list holds everyone who could serve your
 frequency; the button disappears when there is nothing left to show.
 
 You can also change the order with the **Sort by** control next to the heading - see
-[1.4](#14-changing-the-order).
+[1.5](#15-changing-the-order).
 
 ### 6. Choose a receiver and press Listen
 
@@ -111,7 +111,76 @@ EasyKiwi** logo at the top to go back to the start.
 
 ---
 
-## 1.2 The figures on a receiver row
+## 1.2 The Numbers & Mystery collection
+
+On the start screen, under the search box, there is a panel called **Numbers &
+Mystery**. It is a collection of five shortwave broadcasts that do not sound like
+anything else, all in one place.
+
+| Station | What it is | Where to listen |
+| --- | --- | --- |
+| **The Buzzer (UVB-76)** | A military marker signal. A low hum, on air almost without a break since 1976, with an occasional spoken message in Russian | 4625 kHz, USB - always the same |
+| **V32** | A numbers station. A man reads groups of five digits in Persian | 7910 kHz, USB - always the same |
+| **E11 (Oblique)** | A numbers station. A woman reads five-digit groups in English | The published schedule - the frequency changes with the season |
+| **V13 (New Star)** | A numbers station. A woman reads four-digit groups in Mandarin, and moves between frequencies through the day | The published schedule |
+| **M12** | A numbers station that sends in Morse code instead of speech | The published schedule |
+
+### Using it
+
+1. Press **Open Numbers & Mystery**, or follow the **Numbers & Mystery** link in the
+   header.
+2. Read the cards. Each one says what the station is, what you will probably hear, and
+   when it next transmits.
+3. Press **Tune In**. EasyKiwi finds a receiver that can reach that frequency and opens
+   it already tuned, exactly as it does for every other choice.
+4. Press **Details** on a card to read more: the facts that are established, what the
+   research source reports, what is only theory, and links to read further.
+
+The header link and the browser's back button both work, and a card's page has its own
+address (`#station/v32`), so you can come back to it later or send someone to it.
+
+### The two kinds of station
+
+**The Buzzer and V32 always use the same frequency.** Their **Tune In** button goes
+straight there, whenever you like. The Buzzer transmits continuously, so there is
+nothing to wait for.
+
+**E11, V13 and M12 have no permanent frequency at all.** Their frequency changes with
+the schedule, so each card lists the transmissions that are coming up, and **Tune In**
+uses the frequency and mode of the one you have selected. If nothing is scheduled, the
+button is greyed out and the card says so.
+
+### Times are in your own time zone
+
+The schedule is published in UTC. EasyKiwi shows the time in **your** local time, with
+the UTC time underneath it and the name of your time zone, so there is never any doubt
+about which is which.
+
+### What it will not tell you
+
+- **It never says a station is on the air right now.** The schedule gives a start time,
+  not a duration, so "transmitting now" would be a guess.
+- **It never invents a frequency.** A station without a permanent frequency does not get
+  a made-up default.
+- **It does not confuse a station's status with its schedule.** A station whose profile
+  says *Active* means the profile is current - not that anything is on the air.
+- **It does not claim to know the operator.** Each station's page keeps *what is
+  established*, *what the source reports* and *what is only theory* in three separate
+  lists, and says plainly that nobody has proved the theories.
+
+The research behind all of it is [Priyom](https://priyom.org/), and every card links
+to it.
+
+### If the schedule is out of date
+
+The schedule is saved with the application and refreshed by a script, not fetched live -
+the source only allows its own website to read it. If the times on the cards look old,
+the saved copy needs refreshing. See
+[2.4](#24-refreshing-the-saved-transmission-schedule).
+
+---
+
+## 1.3 The figures on a receiver row
 
 | You see | What it actually means |
 | --- | --- |
@@ -126,7 +195,7 @@ is regenerated roughly once an hour.
 
 ---
 
-## 1.3 What the status labels mean
+## 1.4 What the status labels mean
 
 | Label | Meaning |
 | --- | --- |
@@ -142,7 +211,7 @@ external-API allowance, and only for the receivers on screen. It never polls in 
 
 ---
 
-## 1.4 Changing the order
+## 1.5 Changing the order
 
 The **Sort by** control offers four orderings:
 
@@ -162,7 +231,7 @@ will hear right now. If a receiver sounds poor, try the next one.
 
 ---
 
-## 1.5 Frequencies and modes, in plain words
+## 1.6 Frequencies and modes, in plain words
 
 ### kHz and MHz
 
@@ -216,12 +285,12 @@ long-distance reception.
 
 ### Free slots, signal-to-noise ratio, listeners, uptime
 
-See [1.2](#12-the-figures-on-a-receiver-row). All four come from the public directory's
+See [1.3](#13-the-figures-on-a-receiver-row). All four come from the public directory's
 hourly listing.
 
 ---
 
-## 1.6 Troubleshooting your listening
+## 1.7 Troubleshooting your listening
 
 ### The application shows a saved-copy warning
 
@@ -467,7 +536,8 @@ free slots". Say "you will probably hear", not "you will hear".
 
 ### Refreshing the bundled snapshot
 
-See [2.3](#23-refreshing-the-saved-snapshot).
+See [2.3](#23-refreshing-the-saved-snapshot). The transmission schedule for the collection
+has its own section - [2.4](#24-refreshing-the-saved-transmission-schedule).
 
 ### Running the checks after a change
 
@@ -503,6 +573,7 @@ anything that talks to a receiver.
 | `docs/TECHNICAL_DECISIONS.md` | A technical decision is made or reversed |
 | `docs/MVP_ACCEPTANCE.md` | The verification status changes |
 | `docs/AFTER_THE_MVP.md` | The review of later features is revisited |
+| `docs/NUMBERS_AND_MYSTERY.md` | The collection's stations, schedule or wording change |
 
 ---
 
@@ -559,7 +630,78 @@ script is written so that it cannot; if you change it, keep that property.
 
 ---
 
-## 2.4 Developer workflow
+## 2.4 Refreshing the saved transmission schedule
+
+```bash
+npm run refresh:numbers
+```
+
+The Numbers & Mystery collection needs to know when each station transmits, and on
+which frequency. That comes from Priyom's public calendar:
+
+```
+https://calendar2.priyom.org/events?timeMin=...&timeMax=...&maxResults=300
+```
+
+That calendar sends `access-control-allow-origin: https://priyom.org`, so **a browser
+cannot read it from our address**. There is no server and no proxy, so the schedule is
+kept as a file that ships with the application:
+
+```
+public/numbers.schedule.json
+```
+
+The browser reads that file from the same origin as the page. It is the same pattern as
+the bundled receiver snapshot, and it has the same benefit: the collection keeps working
+when the source is unreachable.
+
+What the script ([`scripts/refresh-numbers.ts`](scripts/refresh-numbers.ts)) does:
+
+1. walks the calendar **one day at a time** for the next 21 days;
+2. **splits any window that comes back full**. The calendar caps one request at 300
+   entries and two days of schedule already reaches that, so a full window is halved and
+   asked again - otherwise entries would be silently lost;
+3. keeps only the five stations in the collection;
+4. **drops any entry that names no frequency**. The calendar sometimes carries "M12
+   Search [Last used: 16325kHz]" - the station looking for a frequency, not one to
+   listen on;
+5. writes the file through a temporary file and a rename;
+6. **writes nothing** if the download failed or produced nothing usable.
+
+The file records where the data came from and when it was last checked:
+
+```json
+{
+  "schema": 1,
+  "generatedAt": "2026-10-31T11:14:40.239Z",
+  "lastVerifiedAt": "2026-10-31T11:14:40.239Z",
+  "source": { "name": "...", "url": "https://calendar2.priyom.org/events", "page": "..." },
+  "window": { "from": "...", "to": "..." },
+  "transmissions": [ ... ]
+}
+```
+
+After a refresh:
+
+```bash
+npm test           # the schedule rules are covered by tests/numbers.test.ts
+npm run build      # the schedule is copied into dist/
+git diff --stat    # see how much changed
+```
+
+Look at `lastVerifiedAt` and the number of transmissions. A file whose date did not
+move, or that suddenly holds nothing, means the refresh did not do what you expected.
+
+**Never let a refresh replace a good schedule with empty or unverified data.** The
+script is written so that it cannot; if you change it, keep that property.
+
+The schedule is **not** refreshed automatically. Somebody has to run the script. A
+scheduled job would be the obvious next step and would need no change to the
+application.
+
+---
+
+## 2.5 Developer workflow
 
 1. **Inspect the relevant code first.** The source is the authority; this guide and the
    README describe it, they do not replace it.
@@ -569,7 +711,7 @@ script is written so that it cannot; if you change it, keep that property.
 4. **Run the wider checks** when you are done: `npm run lint`, `npm run typecheck`,
    `npm run build`, `npm run test:browser`.
 5. **Run the live checks** when the change depends on external services:
-   `npm run verify:live`, `npm run verify:audio`.
+   `npm run verify:live`, `npm run verify:numbers`, `npm run verify:audio`.
 6. **Update the documentation** if the behaviour or the wording changed.
 7. **Review the diff:**
    ```bash
@@ -596,7 +738,7 @@ current state.
 
 ---
 
-## 2.5 Continuing this project as an AI agent
+## 2.6 Continuing this project as an AI agent
 
 If you are an AI agent picking this project up, please read this first.
 
@@ -629,11 +771,14 @@ If you are an AI agent picking this project up, please read this first.
 
 ---
 
-## 2.6 Where things are
+## 2.7 Where things are
 
 | I want to... | Look in |
 | --- | --- |
 | Change a listening choice | `src/core/presets.ts` |
+| Change a station in the Numbers & Mystery collection | `src/core/numbers.ts` |
+| Change how the transmission schedule is read or shown | `src/core/schedule.ts` |
+| Change the saved schedule rules | `scripts/refresh-numbers.ts` |
 | Change which receivers qualify | `src/core/select.ts` (`exclusionReason`) |
 | Change the order of the results | `src/core/select.ts` (`COMPARATORS`, `SORT_OPTIONS`) |
 | Change the numbers or their wording | `src/core/counts.ts` |

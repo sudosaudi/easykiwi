@@ -81,6 +81,15 @@ async function main() {
     await sleep(4000);
     await shot(cdp, "desktop-receivers.png");
 
+    // ------------------------------------------------- Numbers & Mystery
+    await cdp.send("Page.navigate", { url: `${BASE}/#numbers` });
+    await sleep(6000);
+    await shot(cdp, "desktop-numbers.png");
+
+    await cdp.send("Page.navigate", { url: `${BASE}/#station/v32` });
+    await sleep(6000);
+    await shot(cdp, "desktop-station-v32.png");
+
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width: 390,
       height: 844,
@@ -101,6 +110,10 @@ async function main() {
     `);
     await sleep(4000);
     await shot(cdp, "mobile-receivers.png");
+
+    await cdp.send("Page.navigate", { url: `${BASE}/#numbers` });
+    await sleep(6000);
+    await shot(cdp, "mobile-numbers.png");
   } finally {
     chrome.kill("SIGKILL");
     preview.kill("SIGKILL");

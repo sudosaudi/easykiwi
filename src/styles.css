@@ -162,6 +162,25 @@ a:hover {
   margin-top: 0.6rem;
 }
 
+.starter-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem 1.1rem;
+  margin-top: 1.35rem;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 44rem;
+}
+
+.starter-panel p {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
 /* ---------------------------------------------------------------- search */
 
 .search {
@@ -578,6 +597,211 @@ a:hover {
   border: 0;
 }
 
+/* ------------------------------------------------------- numbers & mystery */
+
+.site-nav {
+  margin-top: 0.45rem;
+}
+
+.site-nav a {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.collection-panel {
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.35rem 1.35rem;
+  margin-bottom: 2.25rem;
+  box-shadow: var(--shadow);
+}
+
+.collection-panel h2 {
+  font-size: 1.3rem;
+}
+
+.collection-lead {
+  color: var(--ink-soft);
+  margin-top: 0.4rem;
+  max-width: 44rem;
+}
+
+.collection-list {
+  margin: 0.85rem 0 1.15rem;
+  padding-left: 1.15rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.btn-large {
+  padding: 0.75rem 1.35rem;
+  font-size: 1.02rem;
+}
+
+.btn-small {
+  padding: 0.4rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.numbers {
+  margin-bottom: 2rem;
+}
+
+.numbers h1 {
+  margin: 0.5rem 0 0.75rem;
+}
+
+.card-station {
+  gap: 0.55rem;
+}
+
+.station-frequency {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.station-frequency-value {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.station-next {
+  background: var(--surface-sunk);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 0.8rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.station-next-label {
+  font-size: 0.76rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  font-weight: 700;
+}
+
+.station-next-when {
+  font-size: 0.98rem;
+}
+
+.station-mode {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.station-mode select {
+  font: inherit;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: inherit;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+.card .card-actions .btn {
+  margin-top: 0;
+}
+
+/* ------------------------------------------------------- transmission rows */
+
+.transmissions {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.transmission {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  padding: 0.55rem 0.65rem;
+  background: var(--surface-sunk);
+  border-radius: var(--radius-sm);
+}
+
+.transmission-when {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 11rem;
+}
+
+.transmission-time {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.transmission-utc {
+  font-size: 0.78rem;
+  color: var(--ink-faint);
+}
+
+.transmission-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 1 1 12rem;
+}
+
+.transmission-freq {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.transmission .btn {
+  margin-left: auto;
+}
+
+/* ------------------------------------------------------------ detail page */
+
+.detail-block {
+  margin: 1.75rem 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.detail-block h2 {
+  margin-bottom: 0.6rem;
+}
+
+.detail-block p {
+  color: var(--ink-soft);
+  max-width: 44rem;
+}
+
+.fact-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.15rem;
+  color: var(--ink-soft);
+  display: grid;
+  gap: 0.45rem;
+  max-width: 44rem;
+}
+
+.fact-list li {
+  font-size: 0.95rem;
+}
+
 /* --------------------------------------------------------------- mobile */
 
 @media (max-width: 40rem) {
@@ -605,5 +829,19 @@ a:hover {
 
   .search-row .btn {
     width: 100%;
+  }
+
+  .transmission {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .transmission .btn {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .card-actions .btn {
+    flex: 1 1 100%;
   }
 }

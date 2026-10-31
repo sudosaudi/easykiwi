@@ -48,6 +48,95 @@ const SNAPSHOT = {
   receivers: FIXTURE.receivers,
 };
 
+/**
+ * The saved transmission schedule.
+ *
+ * It is built when the test runs, so the times are always in the future and
+ * the test never depends on what the real calendar says today.
+ */
+function buildScheduleFixture() {
+  const at = (hours) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  return {
+    schema: 1,
+    generatedAt: new Date().toISOString(),
+    lastVerifiedAt: new Date().toISOString(),
+    source: {
+      name: "Priyom.org public transmission calendar",
+      url: "https://calendar2.priyom.org/events",
+      page: "https://priyom.org/number-stations/station-schedule",
+    },
+    window: { from: at(-1), to: at(48) },
+    transmissions: [
+      {
+        station: "V32",
+        startUtc: at(2),
+        frequencyKHz: 7910,
+        modes: ["usb"],
+        target: null,
+        note: null,
+      },
+      {
+        station: "E11",
+        startUtc: at(3),
+        frequencyKHz: 8680,
+        modes: ["usb"],
+        target: null,
+        note: null,
+      },
+      {
+        station: "V13",
+        startUtc: at(4),
+        frequencyKHz: 15388,
+        modes: ["usb", "am"],
+        target: "East Asia",
+        note: null,
+      },
+      {
+        station: "M12",
+        startUtc: at(5),
+        frequencyKHz: 12135,
+        modes: ["cw"],
+        target: null,
+        note: null,
+      },
+      {
+        station: "E11",
+        startUtc: at(26),
+        frequencyKHz: 4505,
+        modes: ["usb"],
+        target: null,
+        note: null,
+      },
+    ],
+  };
+}
+
+/** A directory in which no receiver can reach the shortwave band. */
+const VHF_ONLY_DIRECTORY = {
+  schema: 1,
+  source: "https://files.kiwisdr.com/public/",
+  fetched_at: "2026-10-27T21:00:28.000Z",
+  receiver_count: 1,
+  receivers: [
+    {
+      id: "vhf0001",
+      name: "VHF Only Receiver",
+      loc: "Sydney | Australia",
+      users: 0,
+      users_max: 4,
+      snr: [45, 44],
+      antenna: "Discone",
+      ant_connected: true,
+      bands: [100000000, 144000000],
+      url: "http://test-vhf.example:8073",
+      status: "active",
+      ext_api: 4,
+      uptime: 500000,
+      freq_offset: 0,
+    },
+  ],
+};
+
 const STATUS_DOCUMENT = [
   "status=active",
   "offline=no",
@@ -97,6 +186,7 @@ async function main() {
       { urlPattern: "*cdn.aethersdr.com/kiwi.json*", requestStage: "Request" },
       { urlPattern: "*files.kiwisdr.com/public/kiwi.json*", requestStage: "Request" },
       { urlPattern: "*receivers.snapshot.json*", requestStage: "Request" },
+      { urlPattern: "*numbers.schedule.json*", requestStage: "Request" },
       { urlPattern: "*://test-*.example:8073/status*", requestStage: "Request" },
       { urlPattern: "*://many-*.example:8073/status*", requestStage: "Request" },
     ],
@@ -117,6 +207,8 @@ async function main() {
       } else {
         body = JSON.stringify(SNAPSHOT);
       }
+    } else if (url.includes("numbers.schedule.json")) {
+      body = JSON.stringify(buildScheduleFixture());
     } else if (directoryMode === "fail") {
       status = 502;
       body = JSON.stringify({ error: "The directory is unavailable." });
@@ -767,6 +859,344 @@ async function main() {
       })()`,
     );
     check("the buttons are big enough to press", tapSize >= 40, `${tapSize}px tall`);
+
+    // ---------------------------------------- the Numbers & Mystery collection
+    await cdp.send("Page.navigate", { url: BASE });
+    await waitFor(cdp, `document.querySelector('#collection-heading') !== null`, 30_000);
+
+    const collectionEntry = JSON.parse(
+      await cdp.eval(`(() => JSON.stringify({
+        heading: document.querySelector('#collection-heading')?.textContent?.trim() ?? null,
+        button: [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Open Numbers & Mystery')),
+        nav: document.querySelector('.site-nav a')?.textContent?.trim() ?? null,
+      }))()`),
+    );
+    check(
+      "the start of the journey offers the Numbers & Mystery collection",
+      collectionEntry.heading === "Numbers & Mystery" && collectionEntry.button === true,
+      JSON.stringify(collectionEntry),
+    );
+    check(
+      "the collection is also reachable from the header",
+      collectionEntry.nav === "Numbers & Mystery",
+      String(collectionEntry.nav),
+    );
+
+    await cdp.eval(`(() => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Open Numbers & Mystery'));
+      if (!button) return 'NO BUTTON';
+      button.click();
+      return 'clicked';
+    })()`);
+    await waitFor(cdp, `document.querySelector('#numbers-heading') !== null`, 15_000);
+
+    const collection = JSON.parse(
+      await cdp.eval(`(() => JSON.stringify({
+        heading: document.querySelector('#numbers-heading')?.textContent?.trim() ?? null,
+        hash: location.hash,
+        cards: [...document.querySelectorAll('.card-station')].map((card) => ({
+          id: card.getAttribute('data-station'),
+          title: card.querySelector('.card-title')?.textContent?.trim() ?? '',
+          hasTune: [...card.querySelectorAll('.card-actions button')].some((b) => b.textContent.trim().startsWith('Tune In')),
+          hasDetails: [...card.querySelectorAll('.card-actions button')].some((b) => b.textContent.trim().startsWith('Details')),
+          frequency: card.querySelector('.station-frequency')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+          next: card.querySelector('.station-next')?.textContent?.replace(/\\s+/g, ' ').trim() ?? '',
+        })),
+      }))()`),
+    );
+
+    check(
+      "the collection opens as a page of its own",
+      collection.heading === "Numbers & Mystery" && collection.hash === "#numbers",
+      `${collection.heading} ${collection.hash}`,
+    );
+    check(
+      "all five stations are in the collection",
+      collection.cards.length === 5,
+      collection.cards.map((card) => card.id).join(", "),
+    );
+    for (const id of ["buzzer", "v32", "e11", "v13", "m12"]) {
+      check(
+        `the ${id} station has a card of its own`,
+        collection.cards.some((card) => card.id === id),
+        collection.cards.map((card) => card.id).join(", "),
+      );
+    }
+    check(
+      "every station can be tuned in and read about",
+      collection.cards.every((card) => card.hasTune && card.hasDetails),
+      collection.cards.map((card) => `${card.id}:${card.hasTune}/${card.hasDetails}`).join(", "),
+    );
+    check(
+      "the Buzzer is offered at its permanent frequency",
+      (collection.cards.find((card) => card.id === "buzzer")?.frequency ?? "").includes("4.625 MHz"),
+      collection.cards.find((card) => card.id === "buzzer")?.frequency ?? "",
+    );
+    check(
+      "a scheduled station says when it next transmits",
+      (collection.cards.find((card) => card.id === "e11")?.next ?? "").includes("Next transmission"),
+      collection.cards.find((card) => card.id === "e11")?.next ?? "",
+    );
+
+    // ---------------------------------------------------- the details of V32
+    await cdp.eval(`(() => {
+      const card = document.querySelector('[data-station="v32"]');
+      const button = [...card.querySelectorAll('.card-actions button')].find((b) => b.textContent.includes('Details'));
+      if (!button) return 'NO BUTTON';
+      button.click();
+      return 'clicked';
+    })()`);
+    await waitFor(cdp, `document.querySelector('#station-heading') !== null`, 15_000);
+
+    const detail = JSON.parse(
+      await cdp.eval(`(() => JSON.stringify({
+        heading: document.querySelector('#station-heading')?.textContent?.trim() ?? null,
+        hash: location.hash,
+        blocks: [...document.querySelectorAll('.detail-block h2')].map((h) => h.textContent.trim()),
+        transmissions: document.querySelectorAll('.transmission').length,
+        localTimes: [...document.querySelectorAll('.transmission-time')].map((t) => t.textContent.trim()),
+        utcTimes: [...document.querySelectorAll('.transmission-utc')].map((t) => t.textContent.trim()),
+        sources: [...document.querySelectorAll('.fact-list a')].map((a) => a.href),
+      }))()`),
+    );
+    check(
+      "the details of V32 open",
+      (detail.heading ?? "").includes("V32") && detail.hash === "#station/v32",
+      `${detail.heading} ${detail.hash}`,
+    );
+    check(
+      "the details keep fact and theory apart",
+      detail.blocks.includes("What is established") &&
+        detail.blocks.includes("What Priyom reports") &&
+        detail.blocks.includes("Theory, not fact"),
+      detail.blocks.join(" | "),
+    );
+    check(
+      "the schedule is shown in the visitor's own time, with UTC alongside",
+      detail.transmissions > 0 &&
+        detail.localTimes.every((time) => /\d{1,2}:\d{2}/.test(time)) &&
+        detail.utcTimes.every((time) => time.endsWith("UTC")),
+      `${detail.localTimes[0] ?? ""} / ${detail.utcTimes[0] ?? ""}`,
+    );
+    check(
+      "the sources are given",
+      detail.sources.some((href) => href.includes("priyom.org")),
+      detail.sources.join(", "),
+    );
+
+    // -------------------------------------------------- Tune In, from V32
+    await cdp.eval(`
+      window.__opened = [];
+      window.open = (url) => { window.__opened.push(url); return null; };
+      true
+    `);
+    await cdp.eval(`(() => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().startsWith('Tune In'));
+      if (!button) return 'NO BUTTON';
+      button.click();
+      return 'clicked';
+    })()`);
+    await waitFor(cdp, `document.querySelector('#selection-heading') !== null`, 15_000);
+
+    const v32Selection = JSON.parse(
+      await cdp.eval(`(() => JSON.stringify({
+        heading: document.querySelector('#selection-heading')?.textContent?.trim() ?? null,
+        hash: location.hash,
+        chips: [...document.querySelectorAll('section[aria-labelledby="selection-heading"] .chip-row .chip')].map((c) => c.textContent.trim()),
+      }))()`),
+    );
+    check(
+      "Tune In opens the receiver list for V32",
+      (v32Selection.heading ?? "").includes("V32") && v32Selection.hash === "#listen/v32/7910/usb",
+      `${v32Selection.heading} ${v32Selection.hash}`,
+    );
+    check(
+      "the frequency and mode of V32 are shown",
+      v32Selection.chips.includes("7.910 MHz") && v32Selection.chips.includes("USB"),
+      v32Selection.chips.join(" | "),
+    );
+
+    await waitFor(cdp, `document.querySelectorAll('.receiver').length > 0`, 15_000);
+    await cdp.eval(`(() => {
+      const row = document.querySelector('.receiver');
+      const button = row ? row.querySelector('button') : null;
+      if (!button) return 'NO BUTTON';
+      button.click();
+      return 'clicked';
+    })()`);
+    await sleep(700);
+    const openedV32 = JSON.parse(await cdp.eval(`JSON.stringify(window.__opened ?? [])`));
+    check(
+      "the receiver opens tuned to 7910 kHz USB",
+      /^http:\/\/test-one\.example:8073\/\?f=7910usbz11(&sp)?$/.test(openedV32[0] ?? ""),
+      openedV32[0] ?? "",
+    );
+
+    // ------------------------------------------------- back to the collection
+    await cdp.eval(`(() => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Back to Numbers & Mystery'));
+      if (!button) return 'NO BUTTON';
+      button.click();
+      return 'clicked';
+    })()`);
+    await waitFor(cdp, `document.querySelector('#numbers-heading') !== null`, 15_000);
+    const backToCollection = JSON.parse(
+      await cdp.eval(`(() => JSON.stringify({
+        hash: location.hash,
+        cards: document.querySelectorAll('.card-station').length,
+      }))()`),
+    );
+    check(
+      "the visitor can go back to the collection",
+      backToCollection.hash === "#numbers" && backToCollection.cards === 5,
+      JSON.stringify(backToCollection),
+    );
+
+    // ------------------------------------------- tune in to one of the cards
+    /**
+     * Press Tune In on a card, then press Listen on the first receiver,
+     * and report the address that was opened.
+     */
+    async function tuneInThrough(stationId) {
+      await cdp.eval(`(() => {
+        const card = document.querySelector('[data-station="${stationId}"]');
+        if (!card) return 'NO CARD';
+        const button = [...card.querySelectorAll('.card-actions button')].find((b) => b.textContent.trim().startsWith('Tune In'));
+        if (!button) return 'NO BUTTON';
+        button.click();
+        return 'clicked';
+      })()`);
+      await waitFor(cdp, `document.querySelector('#selection-heading') !== null`, 15_000);
+
+      const state = JSON.parse(
+        await cdp.eval(`(() => JSON.stringify({
+          hash: location.hash,
+          chips: [...document.querySelectorAll('section[aria-labelledby="selection-heading"] .chip-row .chip')].map((c) => c.textContent.trim()),
+        }))()`),
+      );
+
+      await cdp.eval(`
+        window.__opened = [];
+        window.open = (url) => { window.__opened.push(url); return null; };
+        true
+      `);
+      await waitFor(cdp, `document.querySelectorAll('.receiver').length > 0`, 15_000);
+      await cdp.eval(`(() => {
+        const row = document.querySelector('.receiver');
+        const button = row ? row.querySelector('button') : null;
+        if (!button) return 'NO BUTTON';
+        button.click();
+        return 'clicked';
+      })()`);
+      await sleep(700);
+      const opened = JSON.parse(await cdp.eval(`JSON.stringify(window.__opened ?? [])`));
+
+      // Back to the collection for the next station.
+      await cdp.eval(`(() => {
+        const button = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Back to Numbers & Mystery'));
+        if (!button) return 'NO BUTTON';
+        button.click();
+        return 'clicked';
+      })()`);
+      await waitFor(cdp, `document.querySelector('#numbers-heading') !== null`, 15_000);
+
+      return { ...state, opened: opened[0] ?? "" };
+    }
+
+    const buzzer = await tuneInThrough("buzzer");
+    check(
+      "The Buzzer opens the receiver list at 4625 kHz USB",
+      buzzer.hash === "#listen/buzzer/4625/usb" &&
+        buzzer.chips.includes("4.625 MHz") &&
+        buzzer.chips.includes("USB"),
+      `${buzzer.hash} ${buzzer.chips.join(" | ")}`,
+    );
+    check(
+      "the receiver opens tuned to 4625 kHz USB",
+      /^http:\/\/test-one\.example:8073\/\?f=4625usbz11(&sp)?$/.test(buzzer.opened),
+      buzzer.opened,
+    );
+
+    const e11 = await tuneInThrough("e11");
+    check(
+      "E11 opens the receiver list at its scheduled frequency",
+      e11.hash === "#listen/e11/8680/usb" && e11.chips.includes("8.680 MHz"),
+      `${e11.hash} ${e11.chips.join(" | ")}`,
+    );
+    check(
+      "the receiver opens tuned to the scheduled 8680 kHz USB",
+      /^http:\/\/test-one\.example:8073\/\?f=8680usbz11(&sp)?$/.test(e11.opened),
+      e11.opened,
+    );
+
+    const m12 = await tuneInThrough("m12");
+    check(
+      "M12 opens the receiver list at its scheduled frequency, in Morse code",
+      m12.hash === "#listen/m12/12135/cw" &&
+        m12.chips.includes("12.135 MHz") &&
+        m12.chips.includes("CW"),
+      `${m12.hash} ${m12.chips.join(" | ")}`,
+    );
+    check(
+      "the receiver opens tuned to the scheduled 12135 kHz CW",
+      /^http:\/\/test-one\.example:8073\/\?f=12135cwz11(&sp)?$/.test(m12.opened),
+      m12.opened,
+    );
+
+    // V13 can be taken two ways, and the visitor chooses.
+    await cdp.eval(`(() => {
+      const select = document.getElementById('mode-v13');
+      if (!select) return 'NO SELECT';
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+      setter.call(select, 'am');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      return 'changed';
+    })()`);
+    await sleep(600);
+    const v13 = await tuneInThrough("v13");
+    check(
+      "V13 opens the receiver list at its scheduled frequency",
+      v13.hash === "#listen/v13/15388/am" && v13.chips.includes("15.388 MHz"),
+      `${v13.hash} ${v13.chips.join(" | ")}`,
+    );
+    check(
+      "the receiver opens tuned to the scheduled 15388 kHz AM",
+      /^http:\/\/test-one\.example:8073\/\?f=15388amz11(&sp)?$/.test(v13.opened),
+      v13.opened,
+    );
+
+    // ------------------------------- when no receiver can serve the frequency
+    directoryPayload = VHF_ONLY_DIRECTORY;
+    await cdp.eval(`window.localStorage.clear(); true`);
+    await cdp.send("Page.navigate", { url: BASE });
+    await waitFor(cdp, `document.querySelector('#collection-heading') !== null`, 30_000);
+    await cdp.eval(`(() => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Open Numbers & Mystery'));
+      if (!button) return 'NO BUTTON';
+      button.click();
+      return 'clicked';
+    })()`);
+    await waitFor(cdp, `document.querySelector('#numbers-heading') !== null`, 15_000);
+    await cdp.eval(`(() => {
+      const card = document.querySelector('[data-station="buzzer"]');
+      const button = [...card.querySelectorAll('.card-actions button')].find((b) => b.textContent.trim().startsWith('Tune In'));
+      if (!button) return 'NO BUTTON';
+      button.click();
+      return 'clicked';
+    })()`);
+    await waitFor(cdp, `document.querySelector('#selection-heading') !== null`, 15_000);
+    await waitFor(cdp, `document.querySelector('.notice-warning') !== null`, 15_000);
+    const noReceiver = await cdp.eval(
+      `document.querySelector('.notice')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''`,
+    );
+    check(
+      "it says plainly when no receiver can serve the frequency",
+      noReceiver.includes("No receiver to offer") && noReceiver.includes("can serve 4.625 MHz"),
+      noReceiver.slice(0, 120),
+    );
+
+    directoryPayload = FIXTURE;
+    await cdp.eval(`window.localStorage.clear(); true`);
 
     // ------------------------------------------------------- accessibility
     await cdp.send("Emulation.clearDeviceMetricsOverride");

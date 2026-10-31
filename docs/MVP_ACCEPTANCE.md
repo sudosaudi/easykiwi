@@ -206,9 +206,57 @@ the final report.
 | --- | --- |
 | `npm run lint` | clean |
 | `npm run typecheck` | clean |
-| `npm test` | 147 passed (8 files) - 122 from the first build, 25 added for the fallback behaviour |
-| `npm run build` | built; 254 kB of JavaScript (80 kB gzipped) |
-| `npm run test:browser` | 34 of 34 checks passed - the journey, the fallback states, the phone and tablet sizes, accessibility |
-| `npm run verify:live` | passed - directory, status page, and a receiver opened and tuned |
+| `npm test` | 224 passed (12 files) |
+| `npm run build` | built; 291 kB of JavaScript (90 kB gzipped) |
+| `npm run test:browser` | 82 of 82 checks passed - the journey, the fallback states, the phone and tablet sizes, accessibility, and the Numbers & Mystery collection |
+| `npm run verify:live` | passed - directory, status page, a receiver opened and tuned, and all five Numbers & Mystery stations opened and tuned |
+| `npm run verify:numbers` | 20 of 20 checks passed - the whole collection journey against real receivers |
 | `npm run verify:audio` | passed - handshake 101, 405 frames, `audio_running = true`, sample counter growing |
 | `npm run refresh:snapshot` | wrote `public/receivers.snapshot.json`: 868 receivers, 352 kB |
+| `npm run refresh:numbers` | wrote `public/numbers.schedule.json`: 921 transmissions, 113 kB, verified 2026-10-31 |
+
+---
+
+## 7. The Numbers & Mystery collection
+
+Added after the first acceptance run. It has its own verification record, because the
+collection has one extra risk the ordinary choices do not: it has to know **when** a
+station transmits and **on which frequency**, and that comes from a third party.
+
+### 7.1 What was checked
+
+| Claim | How | Result |
+| --- | --- | --- |
+| The collection is on the home page | `npm run verify:numbers`, browser test | **Verified** - a panel titled *Numbers & Mystery* with the five stations listed, and a button that opens it |
+| All five stations are on the collection page | `npm run verify:numbers` | **Verified** - The Buzzer, V32, E11, V13 and M12, each on its own card, each measured to be visible |
+| Each card offers a Tune In and a Details | browser test | **Verified** - 5 of 5 |
+| The details page keeps fact and theory apart | `npm run verify:numbers` | **Verified** - separate *What is established*, *What Priyom reports* and *Theory, not fact* lists, with source links |
+| **V32 opens a receiver at 7910 kHz USB** | `npm run verify:numbers` | **Verified** - the address the application built was opened, and the receiver's own page reported `7910.00` kHz and mode `usb` |
+| **The Buzzer opens a receiver at 4625 kHz USB** | `npm run verify:numbers` | **Verified** - the receiver's own page reported `4625.00` kHz and mode `usb` |
+| **A scheduled transmission opens at its own frequency and mode** | `npm run verify:numbers` | **Verified** - E11's next scheduled transmission (14 972 kHz USB) was opened and the receiver's own page reported `14972.00` kHz and mode `usb` |
+| The same five stations open against real receivers outside the browser test | `npm run verify:live` | **Verified** - all five, including M12 at 11 564 kHz in `cw` |
+| The schedule is shown in the visitor's own time zone | unit test | **Verified** - the same instant renders as `2:00 AM` under `TZ=UTC` and `5:00 AM` under `TZ=Asia/Riyadh` |
+| The saved schedule is well formed and honest | unit test reading the real file | **Verified** - every entry has a frequency and at least one mode; the file names its source and its verification date |
+| "No receiver to offer" is stated plainly | browser test with a shortwave-blind directory | **Verified** - *"None of the 1 listed receivers can serve 4.625 MHz."* |
+| A station with no frequency of its own is never given a default | unit test | **Verified** - E11, V13 and M12 have no fixed frequency, and their Tune In button is attached to a scheduled transmission |
+
+### 7.2 What was deliberately not built
+
+- **No "on air now" badge.** The source gives a start time and no duration, so the
+  interface says when the next transmission is and stops there. Claiming a station is
+  transmitting would be a guess.
+- **No invented default frequency** for a station that has none.
+- **No live fetch of the schedule.** The source only allows its own website to read it,
+  so the schedule is a file that ships with the application and is refreshed by a
+  script. See [NUMBERS_AND_MYSTERY.md](NUMBERS_AND_MYSTERY.md).
+
+### 7.3 What is still not verified
+
+**Nobody has yet listened to any of the five.** Everything above proves that the
+address is right and that the receiver is tuned to the published frequency and mode. It
+does not prove that a person hears a number station - for the reasons in section 2.
+
+The same manual procedure in section 4 applies, with one difference: The Buzzer is the
+best subject for it, because it transmits continuously, so a listener does not have to
+catch a scheduled moment.
+

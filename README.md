@@ -64,6 +64,14 @@ Everything below is implemented in the current code. Planned work is listed sepa
   time signals* and *Digital modes*. Each carries a plain-language explanation of what
   you will probably hear, why that mode is used, and one practical tip. See
   [src/core/presets.ts](src/core/presets.ts).
+- **A Numbers & Mystery collection** - five broadcasts that do not sound like anything
+  else on shortwave, in one place: The Buzzer (UVB-76) at 4625 kHz USB, V32 in Persian at
+  7910 kHz USB, and the scheduled E11, V13 and M12. Each card says what the station is,
+  what you will probably hear, when it next transmits, and offers a **Tune In** button
+  that opens a receiver on exactly the frequency and mode the source published. Every
+  station also has a details page that keeps *what is established*, *what the source
+  reports* and *what is only theory* in separate lists, with links to the research. See
+  [docs/NUMBERS_AND_MYSTERY.md](docs/NUMBERS_AND_MYSTERY.md).
 - **Natural-language search** - a small deterministic parser, with no AI service and no
   network call. It understands band names (`20 metres`, `40m`), a frequency written in a
   recognised format (`14.2 MHz`, `14200 kHz`), a few named choices (`shortwave
@@ -104,8 +112,10 @@ Everything below is implemented in the current code. Planned work is listed sepa
   live measurement of the receiver. They are labelled as such in the interface.
 - Selecting a receiver does not guarantee that a transmission is present on that
   frequency at that moment. That depends on propagation and on the station.
-- There is no broadcast schedule, no favourites, no history, no shareable link, no map,
-  and no accounts.
+- There is no general broadcast schedule for ordinary broadcasters, no favourites, no
+  history, no map, and no accounts. The Numbers & Mystery collection does carry a saved
+  schedule, but only for its five stations - see
+  [docs/NUMBERS_AND_MYSTERY.md](docs/NUMBERS_AND_MYSTERY.md).
 
 ---
 
@@ -125,6 +135,14 @@ application, serves it, and drives a real browser against the live public direct
 **On a phone**
 
 ![The receiver list on a phone](docs/screenshots/mobile-receivers.png)
+
+**The Numbers & Mystery collection**
+
+![The Numbers & Mystery collection](docs/screenshots/desktop-numbers.png)
+
+**One station in full**
+
+![The details of V32](docs/screenshots/desktop-station-v32.png)
 
 ---
 
@@ -210,20 +228,23 @@ npm run preview   # serve dist/ on http://localhost:4173/
 | `npm run test:watch` | Unit tests in watch mode | - |
 | `npm run test:browser` | Browser journey test: builds if needed, serves the build, drives a real Chrome | a Chrome/Chromium |
 | `npm run verify:live` | Integration check against the real directory and real receivers | network, a Chrome |
+| `npm run verify:numbers` | Walks the whole Numbers & Mystery journey against real receivers | network, a Chrome |
 | `npm run verify:audio` | Integration check of the audio transport and the tuning | network, a Chrome |
 | `npm run refresh:snapshot` | Re-download the receiver list and rewrite the bundled snapshot | network |
+| `npm run refresh:numbers` | Re-download the transmission schedule for the collection | network |
 | `npm run screenshots` | Rebuild the pictures in `docs/screenshots/` | network, a Chrome |
 
 **Routine and offline-capable:** `lint`, `typecheck`, `test`, `test:watch`, `build`. The
 unit tests use fixed fixtures and never touch the network.
 
-**Need a browser:** `test:browser`, `verify:live`, `verify:audio`, `screenshots`. They
-look for a browser in `CHROME_PATH` first, then in the Playwright cache
-(`~/.cache/ms-playwright/chromium-*/`), then in the usual system locations.
+**Need a browser:** `test:browser`, `verify:live`, `verify:numbers`, `verify:audio`,
+`screenshots`. They look for a browser in `CHROME_PATH` first, then in the Playwright
+cache (`~/.cache/ms-playwright/chromium-*/`), then in the usual system locations.
 
-**Need the network:** `verify:live`, `verify:audio`, `refresh:snapshot`, and the
-application itself when it fetches the live directory. `test:browser` does **not** need
-the network for the receiver list - it injects a fixture - but it does need a browser.
+**Need the network:** `verify:live`, `verify:numbers`, `verify:audio`,
+`refresh:snapshot`, `refresh:numbers`, and the application itself when it fetches the
+live directory. `test:browser` does **not** need the network for the receiver list - it
+injects a fixture - but it does need a browser.
 
 ---
 
@@ -232,12 +253,17 @@ the network for the receiver list - it injects a fixture - but it does need a br
 ```
 Browser
   |
-  |  src/App.tsx                 the shell: the choice screen and the listening screen
-  |    src/components/           presentation only (ChoiceList, SearchForm, ReceiverList, Notice, Explain)
-  |    src/hooks/                useReceivers (directory), useLiveStatus (receiver status)
+  |  src/App.tsx                 the shell: the choice screen, the collection, the listening screen
+  |    src/components/           presentation only (ChoiceList, SearchForm, ReceiverList, Notice, Explain,
+  |                              NumbersHub, NumbersDetail)
+  |    src/hooks/                useReceivers (directory), useLiveStatus (receiver status),
+  |                              useSchedule (saved schedule), useNow (clock)
   |
   |  src/core/                   pure logic, no React, fully unit-tested
   |    presets.ts                the listening choices: frequency, mode, zoom, wording
+  |    numbers.ts                the Numbers & Mystery stations: facts, sources, fact vs theory
+  |    schedule.ts               the saved schedule, the calendar parser, next transmission, local time
+  |    route.ts                  the addresses of the collection's pages
   |    normalize.ts              directory record -> Receiver (unknown stays unknown)
   |    select.ts                 eligibility filters, ranking, orderings
   |    counts.ts                 the wording of the three counts
@@ -254,6 +280,7 @@ Browser
   +--> https://cdn.aethersdr.com/kiwi.json          (live directory)
   +--> https://files.kiwisdr.com/public/kiwi.json   (secondary)
   +--> /receivers.snapshot.json                      (bundled fallback)
+  +--> /numbers.schedule.json                        (saved transmission schedule)
   +--> http://<receiver>/status                      (optional status check)
 ```
 
@@ -263,9 +290,9 @@ Browser
 | `src/components/` | Presentation. Receives data as props and calls back; holds no radio knowledge. |
 | `src/hooks/` | The two pieces of state that talk to the outside world: the directory and the live status. |
 | `tests/` | Unit tests, JSON fixtures, and the browser journey test. |
-| `scripts/` | Maintenance and verification tools: `verify-live`, `verify-audio`, `refresh-snapshot`, `screenshot`, and the small CDP helper they share. |
-| `docs/` | The product brief, technical decisions, the acceptance record, the legacy audit, and the review of later features. |
-| `public/` | Static files served as-is. Holds the bundled receiver snapshot. |
+| `scripts/` | Maintenance and verification tools: `verify-live`, `verify-numbers`, `verify-audio`, `refresh-snapshot`, `refresh-numbers`, `screenshot`, and the small CDP helper they share. |
+| `docs/` | The product brief, technical decisions, the acceptance record, the legacy audit, the review of later features, and the Numbers & Mystery feature note. |
+| `public/` | Static files served as-is. Holds the bundled receiver snapshot and the saved transmission schedule. |
 
 The data flow for one visit:
 
@@ -436,35 +463,53 @@ of the way.
 
 ## Testing and verification
 
-Four kinds of check, and they prove different things.
+Five kinds of check, and they prove different things.
 
 ### 1. Unit tests - `npm test`
 
-174 tests in 10 files, using fixed fixtures and never touching the network. They cover
+224 tests in 12 files, using fixed fixtures and never touching the network. They cover
 directory normalisation, frequency compatibility, the eligibility filters, ranking and
 the orderings, the count wording, URL construction against a copy of the upstream parser,
-the status parser and the availability levels, the cache rules, the snapshot rules, and
-the natural-language parser.
+the status parser and the availability levels, the cache rules, the snapshot rules, the
+natural-language parser, the Numbers & Mystery stations and schedule, and the addresses
+of the collection's pages.
 
 ### 2. Browser journey test - `npm run test:browser`
 
 Builds the application if needed, serves it, and drives a real Chrome over the DevTools
-Protocol. 53 checks cover the whole journey (choose, review, open a tuned receiver), the
+Protocol. 82 checks cover the whole journey (choose, review, open a tuned receiver), the
 states that are easy to get wrong (a request we did not understand, a frequency with no
 mode, the directory down, the directory down with a saved copy, no copy at all), the
 paging of additional receivers, the orderings, a phone-sized and a tablet-sized screen,
 accessibility, and a clean console.
 
-The receiver list is injected as a fixture, so the test never depends on what the
-upstream directory is doing at the time.
+The Numbers & Mystery collection has its own block of checks: the collection is on the
+home page, all five station cards are there, the details open, the facts and the theories
+are kept apart, and Tune In produces the right address for The Buzzer, V32, and the
+scheduled E11, V13 and M12 transmissions. One of those checks uses a directory in which
+nothing can reach the shortwave band, to prove that "no receiver to offer" is stated
+plainly.
+
+The receiver list and the schedule are injected as fixtures, so the test never depends
+on what the upstream services are doing at the time.
 
 ### 3. Live integration - `npm run verify:live`
 
 Reads the real directory, reads a real receiver's status page, opens a real receiver with
 a URL built by the application's own code, and reads back the frequency, mode and zoom
-the page actually settled on.
+the page actually settled on. It now does the same for all five Numbers & Mystery
+stations.
 
-### 4. Audio transport - `npm run verify:audio`
+### 4. The Numbers & Mystery journey - `npm run verify:numbers`
+
+Walks the whole collection journey in a real browser against the **real** list of public
+receivers: load the home page, find the collection, open it, see all five stations, open
+V32's details, press Tune In, and then **open the address the application built and read
+the frequency back off the receiver's own page**. Then back to the collection, and the
+same for The Buzzer at 4625 kHz USB and for a scheduled transmission. Screenshots are
+written to `docs/screenshots/`.
+
+### 5. Audio transport - `npm run verify:audio`
 
 Opens a real receiver in a real browser and reports the WebSocket handshake to the
 receiver's audio stream, how many frames arrived, whether the page's audio pipeline
@@ -502,11 +547,15 @@ Other limitations worth knowing:
 
 - The bundled snapshot goes out of date. It is a fallback, not a live feed; refresh it
   with `npm run refresh:snapshot`.
+- The saved transmission schedule for the Numbers & Mystery collection also goes out of
+  date - it is refreshed by `npm run refresh:numbers`, not automatically, and it reaches
+  21 days ahead. Beyond that the collection says no transmission is scheduled, rather
+  than guessing.
 - The directory is regenerated about hourly, so the figures it carries can be out of
   date by the time you press Listen.
 - Some receivers are simply unreachable from some networks.
-- There is no broadcast schedule, so EasyKiwi cannot tell you which station is on the air
-  at a given moment.
+- The collection knows **when** a transmission starts, not how long it lasts, so it
+  never says that a station is on the air right now.
 - The interface is in English; the receivers broadcast in many languages.
 
 ---
@@ -523,6 +572,10 @@ Other limitations worth knowing:
 - The **receiver operators** whose published locations, antennas and status appear in the
   directory and in the bundled snapshot. Their names and callsigns are theirs.
 - **NIST** - the published WWV time signal schedule, linked from the WWV choice.
+- **[Priyom](https://priyom.org/)** - the station profiles and the public transmission
+  calendar behind the Numbers & Mystery collection. Their work is the reference for
+  everything in it, and the collection links back to it. Priyom is an independent
+  project; EasyKiwi is not affiliated with it.
 - The Wikipedia articles linked from each listening choice, for further reading.
 
 EasyKiwi is an independent project. It is not affiliated with, endorsed by, or operated

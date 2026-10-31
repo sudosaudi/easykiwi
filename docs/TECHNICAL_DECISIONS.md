@@ -232,7 +232,94 @@ test run.
 - **No database, no accounts, no secrets.** The only stored state is one copy of the
   receiver list in `localStorage`.
 - **No AI service.** The parser is a deterministic rule set with no network call.
-- **No schedule data.** Keeping a seasonal broadcast schedule true is a project of its
-  own, and a stale schedule is worse than none.
+- **No broadcast schedule for ordinary broadcasters.** Keeping a seasonal broadcast
+  schedule true for every station on shortwave is a project of its own, and a stale
+  schedule is worse than none. The Numbers & Mystery collection does carry a schedule,
+  but only for five stations, from a source that publishes one - see section 9.
 - **No shared state.** No URLs that encode the choice, no favourites, no history - all
   of those are in the "later" list in the product brief.
+
+## 9. The Numbers & Mystery collection
+
+Added after the MVP. Five shortwave broadcasts that do not sound like anything else,
+shown together: The Buzzer (S28 / UVB-76), V32, E11, V13 and M12.
+
+### 9.1 A collection of its own, not five more presets
+
+**Chosen:** a dedicated page reached from the home page, with five cards.
+
+**Why:** these are not five more choices to scroll past. They belong together, they
+need explaining, and three of them have no fixed frequency - so the card has to show a
+schedule, not just a frequency and a mode. Scattering them into the existing preset
+groups would have hidden exactly the thing that makes them interesting.
+
+### 9.2 The schedule is a file, not a live fetch
+
+**Chosen:** `public/numbers.schedule.json`, shipped with the application and refreshed
+by `npm run refresh:numbers`.
+
+**Why:** Priyom's calendar sends
+
+```
+access-control-allow-origin: https://priyom.org
+```
+
+which was verified with `curl -I` against the live endpoint. A browser on any other
+origin cannot read it, and there is no server to proxy it. The same pattern as the
+bundled receiver snapshot: the file is served from the same origin as the page, the
+feature keeps working when the source is down, and a refresh can be reviewed in a diff
+before it is committed.
+
+**Alternatives considered:**
+
+| Option | Why not |
+| --- | --- |
+| A proxy route | It would add a server to a project whose whole point is that it has none, and a deployment to keep alive. |
+| Fetching the calendar from the browser anyway | It fails. The `Access-Control-Allow-Origin` header does not include our origin, and there is no way to work around that from JavaScript. |
+| Fetching it at build time | Better than nothing, but then the schedule can only be refreshed by rebuilding the site. A separate refresh script is more flexible and is what the receiver snapshot already does. |
+
+The refresh script walks the calendar a day at a time, because the calendar caps one
+request at 300 entries and two days of schedule already reaches that; a window that
+comes back full is split and asked again. Entries that name no frequency - the
+calendar's occasional "M12 Search [Last used: 16325kHz]" - are dropped rather than
+turned into a default.
+
+### 9.3 No "on air now" badge
+
+**Chosen:** the interface shows *when the next transmission starts*, in the visitor's own
+time zone, and never says a station is transmitting.
+
+**Why:** the calendar gives a start time and no end time. Priyom documents a duration
+for some stations (a full V32 transmission is two hours) but not for all of them, and
+the collection is five stations wide. A general "on air now" indicator would be a guess
+dressed as a fact, and the whole point of the feature is that its claims can be
+checked.
+
+### 9.4 Fact, source claims and theory are three separate lists
+
+**Chosen:** every station's detail page has *What is established*, *What Priyom
+reports* and *Theory, not fact*, each labelled.
+
+**Why:** the research behind these stations mixes the two freely. A number station's
+frequency is not in the same category as the claim that a particular country operates
+it, and a reader deserves to know which is which. The unit tests check that no
+sentence appears in two lists at once.
+
+### 9.5 The collection has addresses of its own
+
+**Chosen:** `#numbers`, `#station/v32`, `#listen/v32/7910/usb` - the fragment of the
+address, read by a small hand-written router in `src/core/route.ts`.
+
+**Why:** the collection has pages worth returning to, and the fragment is never sent to
+a server, so it works from a static folder with no router dependency and no server
+configuration. The ordinary journey - pick a preset, see the receivers - is unchanged
+and still lives in the application's own state.
+
+### 9.6 Tune In is the same machinery as everywhere else
+
+**Chosen:** `selectReceivers()` and `buildTuningUrl()`, exactly as the presets use
+them.
+
+**Why:** the collection has no special powers and needs none. A receiver that can reach
+7910 kHz can reach 14.200 MHz. The only thing the collection adds is the *frequency and
+mode* - and those always come from the source, never from a default.

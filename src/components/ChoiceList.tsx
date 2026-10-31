@@ -1,6 +1,5 @@
 import { presetsByCategory, type Preset } from "../core/presets";
 import { SearchForm } from "./SearchForm";
-
 /** One listening choice. */
 export function PresetCard({
   preset,
@@ -58,6 +57,7 @@ export function ChoiceList({
   searchText,
   onSearchTextChange,
   starterPreset,
+  onOpenNumbers,
 }: {
   onChoose: (preset: Preset) => void;
   onSearch: (text: string) => void;
@@ -65,6 +65,8 @@ export function ChoiceList({
   onSearchTextChange: (text: string) => void;
   /** The choice offered as a guided first step, when there is one. */
   starterPreset?: Preset;
+  /** Open the Numbers & Mystery collection. */
+  onOpenNumbers: () => void;
 }) {
   return (
     <div className="choices">
@@ -97,6 +99,25 @@ export function ChoiceList({
           onSearch={onSearch}
         />
 
+      </section>
+
+      <section className="collection-panel" aria-labelledby="collection-heading">
+        <h2 id="collection-heading">Numbers &amp; Mystery</h2>
+        <p className="collection-lead">
+          A collection of five broadcasts that sound like nothing else on shortwave: a hum that has
+          not stopped since 1976, three number stations that read out digits to somebody, and one
+          that counts in Morse code.
+        </p>
+        <ul className="collection-list">
+          <li>The Buzzer (UVB-76) &mdash; 4625 kHz USB</li>
+          <li>V32 &mdash; Persian numbers, 7910 kHz USB</li>
+          <li>E11 &mdash; English numbers, scheduled</li>
+          <li>V13 &mdash; Mandarin numbers, scheduled</li>
+          <li>M12 &mdash; numbers in Morse code, scheduled</li>
+        </ul>
+        <button type="button" className="btn btn-primary btn-large" onClick={onOpenNumbers}>
+          Open Numbers &amp; Mystery
+        </button>
       </section>
 
       {presetsByCategory().map((group) => (

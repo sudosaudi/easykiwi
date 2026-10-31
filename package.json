@@ -14,8 +14,10 @@
     "test:watch": "vitest",
     "test:browser": "node tests/browser/run.mjs",
     "verify:live": "tsx scripts/verify-live.ts",
+    "verify:numbers": "node scripts/verify-numbers.mjs",
     "screenshots": "node scripts/screenshot.mjs",
     "refresh:snapshot": "tsx scripts/refresh-snapshot.ts",
+    "refresh:numbers": "tsx scripts/refresh-numbers.ts",
     "verify:audio": "tsx scripts/verify-audio.ts"
   },
   "dependencies": {

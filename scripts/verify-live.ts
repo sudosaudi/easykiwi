@@ -10,14 +10,23 @@
  * It needs a network connection and a Chrome we can drive.
  */
 
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { fetchDirectory } from "../src/core/directory";
 import { buildTuningUrl } from "../src/core/kiwiUrl";
 import { normalizeDirectory } from "../src/core/normalize";
+import { NUMBERS_STATIONS } from "../src/core/numbers";
 import { PRESETS } from "../src/core/presets";
+import { nextTransmission, parseSchedule, SCHEDULE_FILE } from "../src/core/schedule";
 import { selectReceivers } from "../src/core/select";
 import { fetchLiveStatus } from "../src/core/status";
 import type { Receiver } from "../src/core/types";
 import { launchChrome, sleep } from "./lib/cdp.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, "..");
 
 /** How many receivers we try before giving up on a preset. */
 const RECEIVER_TRIES = 3;
@@ -227,6 +236,124 @@ async function main(): Promise<void> {
       }
     } finally {
       chromeProcess2.kill("SIGKILL");
+    }
+  }
+
+  // ------------------------------------------------------- Numbers & Mystery
+  // The collection is only worth having if a receiver really does open on
+  // the frequency and mode the source published.
+  const scheduleFile = (() => {
+    try {
+      const raw = readFileSync(resolve(ROOT, "public", SCHEDULE_FILE), "utf8");
+      return parseSchedule(JSON.parse(raw));
+    } catch {
+      return null;
+    }
+  })();
+
+  if (!scheduleFile) {
+    fail("the saved transmission schedule could be read", `public/${SCHEDULE_FILE}`);
+  } else {
+    ok(
+      "the saved transmission schedule could be read",
+      `${scheduleFile.transmissions.length} transmissions, checked ${scheduleFile.lastVerifiedAt}`,
+    );
+  }
+
+  /** What we want a real receiver to prove, taken from the collection. */
+  const numbersChecks: Array<{ label: string; frequencyKHz: number; mode: string; zoom: number }> =
+    [];
+
+  for (const station of NUMBERS_STATIONS) {
+    if (station.fixedFrequencyKHz !== null && station.fixedMode !== null) {
+      numbersChecks.push({
+        label: `${station.enigmaId} ${station.title}`,
+        frequencyKHz: station.fixedFrequencyKHz,
+        mode: station.fixedMode,
+        zoom: station.zoom,
+      });
+      continue;
+    }
+
+    const next = scheduleFile
+      ? nextTransmission(scheduleFile, station.calendarKey ?? "", Date.now())
+      : null;
+    if (!next) {
+      fail(
+        `${station.enigmaId} has a scheduled transmission we can tune to`,
+        "the saved schedule holds no upcoming transmission for it",
+      );
+      continue;
+    }
+    numbersChecks.push({
+      label: `${station.enigmaId} ${station.title} (scheduled ${next.startUtc})`,
+      frequencyKHz: next.frequencyKHz,
+      mode: next.modes[0] ?? "usb",
+      zoom: station.zoom,
+    });
+  }
+
+  if (numbersChecks.length > 0) {
+    const { process: chromeProcess3, cdp } = await launchChrome({ port: 9457 });
+    try {
+      for (const check of numbersChecks) {
+        const candidates = selectReceivers(receivers, check.frequencyKHz, {
+          limit: RECEIVER_TRIES,
+        });
+        if (candidates.length === 0) {
+          fail(
+            `we could find a receiver for ${check.label}`,
+            `nothing can serve ${check.frequencyKHz} kHz`,
+          );
+          continue;
+        }
+
+        let proved = false;
+        for (const candidate of candidates) {
+          const receiver = candidate.receiver;
+          const url = buildTuningUrl(receiver, {
+            frequencyKHz: check.frequencyKHz,
+            mode: check.mode as "usb",
+            zoom: check.zoom,
+          });
+          console.log(`\n  opening ${url}`);
+
+          await cdp.send("Page.navigate", { url });
+          const state = await waitForTuning(cdp, check.frequencyKHz, 45_000);
+
+          if (!state || !state.frequency) {
+            fail(
+              `the receiver opened and tuned for ${check.label} (${receiver.url})`,
+              "the page never showed a frequency",
+            );
+            continue;
+          }
+
+          const shown = Number.parseFloat(state.frequency);
+          const mode = state.mode ? state.mode.toLowerCase() : "";
+          const tuned = Math.abs(shown - check.frequencyKHz) < 1;
+          const modeOk = mode === "" || mode === check.mode;
+
+          if (tuned && modeOk) {
+            ok(
+              `the receiver opened and tuned for ${check.label} (${receiver.url})`,
+              `page shows ${shown} kHz (${(shown / 1000).toFixed(3)} MHz), mode ${mode || "?"}`,
+            );
+            proved = true;
+          } else {
+            fail(
+              `the receiver opened and tuned for ${check.label} (${receiver.url})`,
+              `page shows ${shown} kHz, mode ${mode || "?"}, expected ${check.frequencyKHz} kHz / ${check.mode}`,
+            );
+          }
+          break;
+        }
+        if (!proved) {
+          /* the failure was already reported above */
+        }
+      }
+    } finally {
+      chromeProcess3.kill("SIGKILL");
     }
   }
 

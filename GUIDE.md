@@ -19,6 +19,7 @@ does, and how to install it. This guide is the manual you keep open afterwards.
 
 You land on one question: **"What would you like to listen to?"** Underneath it are six
 listening choices, and a box where you can describe what you want in your own words.
+EasyKiwi also follows your operating system's light/dark preference.
 
 ### 2. Choose a listening preset, or describe what you want
 
@@ -71,7 +72,11 @@ receivers."* Keep pressing it until the list holds everyone who could serve your
 frequency; the button disappears when there is nothing left to show.
 
 You can also change the order with the **Sort by** control next to the heading - see
-[1.5](#15-changing-the-order).
+[1.5](#15-changing-the-order). The **Region** control beside it narrows the list to
+receivers whose published location names a place in that region. It matches whole words
+and the longest place name, so it does not mistake Romania for the Middle East, Indiana
+for India, or New South Wales for Wales. If a region has no receivers for the chosen
+frequency, EasyKiwi says so plainly instead of quietly widening the search.
 
 ### 6. Choose a receiver and press Listen
 
@@ -651,9 +656,10 @@ kept as a file that ships with the application:
 public/numbers.schedule.json
 ```
 
-The browser reads that file from the same origin as the page. It is the same pattern as
-the bundled receiver snapshot, and it has the same benefit: the collection keeps working
-when the source is unreachable.
+The browser reads that file from the same origin as the page. It is only fetched when
+the Numbers & Mystery collection is opened, so the start of the journey does not pay for
+it. It is the same pattern as the bundled receiver snapshot, and it has the same benefit:
+the collection keeps working when the source is unreachable.
 
 What the script ([`scripts/refresh-numbers.ts`](scripts/refresh-numbers.ts)) does:
 
@@ -673,8 +679,8 @@ The file records where the data came from and when it was last checked:
 ```json
 {
   "schema": 1,
-  "generatedAt": "2026-10-31T11:14:40.239Z",
-  "lastVerifiedAt": "2026-10-31T11:14:40.239Z",
+  "generatedAt": "2026-11-08T20:57:47.628Z",
+  "lastVerifiedAt": "2026-11-08T20:57:47.628Z",
   "source": { "name": "...", "url": "https://calendar2.priyom.org/events", "page": "..." },
   "window": { "from": "...", "to": "..." },
   "transmissions": [ ... ]

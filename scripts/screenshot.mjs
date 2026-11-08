@@ -114,6 +114,20 @@ async function main() {
     await cdp.send("Page.navigate", { url: `${BASE}/#numbers` });
     await sleep(6000);
     await shot(cdp, "mobile-numbers.png");
+
+    // --------------------------------------------------------- dark mode
+    await cdp.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "dark" }],
+    });
+    await cdp.send("Emulation.clearDeviceMetricsOverride");
+    await cdp.send("Page.navigate", { url: BASE });
+    await sleep(6000);
+    await shot(cdp, "desktop-dark-choices.png");
+
+    await cdp.send("Page.navigate", { url: `${BASE}/#numbers` });
+    await sleep(6000);
+    await shot(cdp, "desktop-dark-numbers.png");
+    await cdp.send("Emulation.setEmulatedMedia", { features: [] });
   } finally {
     chrome.kill("SIGKILL");
     preview.kill("SIGKILL");

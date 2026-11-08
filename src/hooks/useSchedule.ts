@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { loadSchedule, type ScheduleFile, type ScheduleState } from "../core/schedule";
 
@@ -16,30 +16,32 @@ export interface ScheduleResult {
  * static file - there is no server and nothing to configure. When it cannot
  * be read the collection still works: the stations that always use the same
  * frequency can still be tuned in.
+ *
+ * The file is only fetched when it is needed - the collection is the only
+ * thing that uses it - so the start of the journey does not pay for it.
+ * Once fetched it is kept, so going back to the collection is instant.
  */
-export function useSchedule(): ScheduleResult {
+export function useSchedule(enabled = true): ScheduleResult {
   const [schedule, setSchedule] = useState<ScheduleFile | null>(null);
   const [state, setState] = useState<ScheduleState>("loading");
+  const requested = useRef(false);
 
+  // The request is made once, when the collection is first needed, and the
+  // result is kept so that going back to the collection is instant.
   useEffect(() => {
-    let current = true;
+    if (!enabled || requested.current) return;
+    requested.current = true;
 
     loadSchedule()
       .then((loaded) => {
-        if (!current) return;
         setSchedule(loaded);
         setState(loaded ? "ready" : "error");
       })
       .catch(() => {
-        if (!current) return;
         setSchedule(null);
         setState("error");
       });
+  }, [enabled]);
 
-    return () => {
-      current = false;
-    };
-  }, []);
-
-  return { schedule, state };
+  return { schedule, state: enabled ? state : "loading" };
 }

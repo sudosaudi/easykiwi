@@ -1,4 +1,5 @@
 import { presetsByCategory, type Preset } from "../core/presets";
+import { Explain } from "./Explain";
 import { SearchForm } from "./SearchForm";
 /** One listening choice. */
 export function PresetCard({
@@ -19,25 +20,20 @@ export function PresetCard({
         <span className="chip chip-quiet">{preset.mode.toUpperCase()}</span>
         <span className="chip chip-quiet">{preset.bandLabel}</span>
       </p>
-      <details className="explain">
-        <summary>What you will hear</summary>
-        <div className="explain-body">
-          <p>{preset.whatYouHear}</p>
+      <p className="card-note">{preset.goodToKnow}</p>
+      <Explain summary="What you will hear">
+        <p>{preset.whatYouHear}</p>
+        <p>
+          <strong>Why {preset.mode.toUpperCase()}:</strong> {preset.whyThisMode}
+        </p>
+        {preset.learnMore ? (
           <p>
-            <strong>Why {preset.mode.toUpperCase()}:</strong> {preset.whyThisMode}
+            <a href={preset.learnMore.href} target="_blank" rel="noreferrer noopener">
+              {preset.learnMore.label}
+            </a>
           </p>
-          <p>
-            <strong>Good to know:</strong> {preset.goodToKnow}
-          </p>
-          {preset.learnMore ? (
-            <p>
-              <a href={preset.learnMore.href} target="_blank" rel="noreferrer noopener">
-                {preset.learnMore.label}
-              </a>
-            </p>
-          ) : null}
-        </div>
-      </details>
+        ) : null}
+      </Explain>
       <button type="button" className="btn btn-primary" onClick={() => onChoose(preset)}>
         Find a receiver
       </button>
@@ -71,7 +67,9 @@ export function ChoiceList({
   return (
     <div className="choices">
       <section className="hero" aria-labelledby="hero-heading">
-        <h1 id="hero-heading">What would you like to listen to?</h1>
+        <h1 id="hero-heading" tabIndex={-1}>
+          What would you like to listen to?
+        </h1>
         <p className="hero-lead">
           EasyKiwi finds public KiwiSDR receivers whose advertised bands cover the frequency you
           pick, and opens one already tuned. You listen on the receiver&rsquo;s own website - we

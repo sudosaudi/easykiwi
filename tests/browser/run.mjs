@@ -1324,9 +1324,118 @@ async function main() {
       backFromCollection,
     );
 
+    // ------------------------------------------- the region control
+    await freshLoad();
+    await waitFor(cdp, `document.querySelector('#hero-heading') !== null`, 30_000);
+    await cdp.eval(`(() => {
+      const card = [...document.querySelectorAll('.card')].find((c) => c.textContent.includes('20 m amateur band'));
+      const button = card ? [...card.querySelectorAll('button')].find((b) => b.textContent.includes('Find a receiver')) : null;
+      if (button) button.click();
+      return true;
+    })()`);
+    await waitFor(cdp, `document.querySelectorAll('.receiver').length > 0`, 20_000);
+
+    const regionControl = await cdp.eval(`(() => JSON.stringify({
+      exists: !!document.getElementById('region-receivers'),
+      options: [...(document.getElementById('region-receivers')?.options ?? [])].map((o) => o.textContent.trim()),
+      label: document.querySelector('label[for="region-receivers"]')?.textContent?.trim() ?? null,
+    }))()`);
+    const regionData = JSON.parse(regionControl);
+    check(
+      "there is a region control beside the orderings",
+      regionData.exists === true &&
+        regionData.label === "Region" &&
+        regionData.options.includes("Europe") &&
+        regionData.options.includes("Anywhere"),
+      regionControl,
+    );
+
+    const beforeRegion = await cdp.eval(`document.querySelectorAll('.receiver').length`);
+    await cdp.eval(`(() => {
+      const select = document.getElementById('region-receivers');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+      setter.call(select, 'europe');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(900);
+    const afterRegion = await cdp.eval(`(() => JSON.stringify({
+      rows: document.querySelectorAll('.receiver').length,
+      names: [...document.querySelectorAll('.receiver-name')].map((n) => n.textContent.trim()).join(' | '),
+      chip: [...document.querySelectorAll('section[aria-labelledby="selection-heading"] .chip-row .chip')].map((c) => c.textContent.trim()).join(' | '),
+    }))()`);
+    const regionAfter = JSON.parse(afterRegion);
+    check(
+      "choosing a region narrows the list to that region",
+      regionAfter.rows < beforeRegion &&
+        regionAfter.names.includes("Testville Amateur Radio Club") &&
+        !regionAfter.names.includes("VHF Only Receiver"),
+      `${beforeRegion} rows -> ${regionAfter.rows} rows: ${regionAfter.names}`,
+    );
+    check(
+      "the region on screen is stated",
+      regionAfter.chip.includes("Europe"),
+      regionAfter.chip,
+    );
+
+    // A region nothing is in has to say so plainly.
+    await cdp.eval(`(() => {
+      const select = document.getElementById('region-receivers');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+      setter.call(select, 'asia');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    await waitFor(cdp, `document.querySelector('.notice-warning') !== null`, 15_000);
+    const emptyRegion = await cdp.eval(
+      `document.querySelector('.notice')?.textContent?.replace(/\\s+/g, ' ').trim() ?? ''`,
+    );
+    check(
+      "a region with no receivers in it says so plainly",
+      emptyRegion.includes("No receiver to offer") && emptyRegion.includes("Asia"),
+      emptyRegion.slice(0, 140),
+    );
+
+    // --------------------------------- the page announces that it changed
+    await cdp.eval(`(() => {
+      const select = document.getElementById('region-receivers');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+      setter.call(select, '');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(500);
+    await cdp.eval(`(() => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Choose something else'));
+      if (button) button.click();
+      return true;
+    })()`);
+    await waitFor(cdp, `document.querySelector('#collection-heading') !== null`, 15_000);
+    await cdp.eval(`(() => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Open Numbers & Mystery'));
+      if (button) button.click();
+      return true;
+    })()`);
+    await waitFor(cdp, `document.querySelector('#numbers-heading') !== null`, 15_000);
+    const pageChanged = await cdp.eval(`(() => JSON.stringify({
+      title: document.title,
+      focused: document.activeElement?.id ?? null,
+    }))()`);
+    const changedData = JSON.parse(pageChanged);
+    check(
+      "the title of the page says where we are",
+      changedData.title === "Numbers & Mystery — EasyKiwi",
+      changedData.title,
+    );
+    check(
+      "the heading of the new page takes the focus, so the change is announced",
+      changedData.focused === "numbers-heading",
+      `focus is on ${changedData.focused}`,
+    );
+
     // ------------------------------------------------------- accessibility
     await cdp.send("Emulation.clearDeviceMetricsOverride");
-    await cdp.send("Page.navigate", { url: BASE });
+    await freshLoad();
     await waitFor(cdp, `document.querySelectorAll('.card').length > 0`, 30_000);
 
     const structure = await cdp.eval(`(() => {

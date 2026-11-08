@@ -91,8 +91,17 @@ Everything below is implemented in the current code. Planned work is listed sepa
   stays open.
 - **Orderings you can change.** *Best matches* (the default), *Most free slots*,
   *Strongest reported signal*, *Fewest listeners*.
+- **A region filter.** The receiver list has a **Region** control beside **Sort by**. It
+  only keeps receivers whose published location names a place in that region. Region
+  matching is whole-word and longest-match, with operator aliases and subnational names,
+  so "Romania" is not treated as the Middle East, "Indiana" is not treated as India, and
+  "New South Wales" is not treated as Wales.
+- **Dark mode.** The interface follows the operating system's light/dark preference; the
+  colours are CSS custom properties, so dark mode restyles no components.
 - **A clickable logo** that returns you to the start of the journey from anywhere.
-- **Responsive, keyboard-friendly interface** that works on a phone as well as a desktop.
+- **A responsive, keyboard-friendly interface** whose page title and focus move with the
+  route, so the change is announced to screen readers. It works on a phone as well as a
+  desktop.
 
 ### For the application itself
 
@@ -143,6 +152,14 @@ application, serves it, and drives a real browser against the live public direct
 **One station in full**
 
 ![The details of V32](docs/screenshots/desktop-station-v32.png)
+
+**Dark mode, starting screen**
+
+![The starting screen in dark mode](docs/screenshots/desktop-dark-choices.png)
+
+**Dark mode, Numbers & Mystery**
+
+![The Numbers & Mystery collection in dark mode](docs/screenshots/desktop-dark-numbers.png)
 
 ---
 
@@ -270,11 +287,11 @@ Browser
   |    kiwiUrl.ts                the KiwiSDR tuning URL, and a copy of the upstream parser
   |    status.ts                 reading a receiver's status page, and the availability levels
   |    directory.ts              the source chain: two live sources
-  |    loadDirectory.ts          the order of fallbacks: live -> browser copy -> bundled snapshot
+  |    loadDirectory.ts          live list, then the freshest saved copy (browser or bundled)
   |    snapshot.ts               building and validating the bundled snapshot
   |    cache.ts                  the copy kept in localStorage
   |    parse.ts                  the natural-language parser
-  |    regions.ts                literal region matching
+  |    regions.ts                whole-word region matching, aliases and subnational names
   |    format.ts                 frequency and time formatting
   |
   +--> https://cdn.aethersdr.com/kiwi.json          (live directory)
@@ -288,7 +305,7 @@ Browser
 | --- | --- |
 | `src/core/` | All the radio and receiver logic. Pure functions, no React, no network of its own except in `directory.ts`. |
 | `src/components/` | Presentation. Receives data as props and calls back; holds no radio knowledge. |
-| `src/hooks/` | The two pieces of state that talk to the outside world: the directory and the live status. |
+| `src/hooks/` | The pieces of state that talk to the outside world: the directory, the live status, and the saved transmission schedule. |
 | `tests/` | Unit tests, JSON fixtures, and the browser journey test. |
 | `scripts/` | Maintenance and verification tools: `verify-live`, `verify-numbers`, `verify-audio`, `refresh-snapshot`, `refresh-numbers`, `screenshot`, and the small CDP helper they share. |
 | `docs/` | The product brief, technical decisions, the acceptance record, the legacy audit, the review of later features, and the Numbers & Mystery feature note. |
@@ -467,7 +484,7 @@ Five kinds of check, and they prove different things.
 
 ### 1. Unit tests - `npm test`
 
-224 tests in 12 files, using fixed fixtures and never touching the network. They cover
+240 tests in 12 files, using fixed fixtures and never touching the network. They cover
 directory normalisation, frequency compatibility, the eligibility filters, ranking and
 the orderings, the count wording, URL construction against a copy of the upstream parser,
 the status parser and the availability levels, the cache rules, the snapshot rules, the
@@ -477,10 +494,11 @@ of the collection's pages.
 ### 2. Browser journey test - `npm run test:browser`
 
 Builds the application if needed, serves it, and drives a real Chrome over the DevTools
-Protocol. 82 checks cover the whole journey (choose, review, open a tuned receiver), the
+Protocol. 95 checks cover the whole journey (choose, review, open a tuned receiver), the
 states that are easy to get wrong (a request we did not understand, a frequency with no
 mode, the directory down, the directory down with a saved copy, no copy at all), the
-paging of additional receivers, the orderings, a phone-sized and a tablet-sized screen,
+paging of additional receivers, the orderings, the region control, search precedence,
+page title and focus changes, a phone-sized and a tablet-sized screen,
 accessibility, and a clean console.
 
 The Numbers & Mystery collection has its own block of checks: the collection is on the
@@ -498,7 +516,8 @@ on what the upstream services are doing at the time.
 Reads the real directory, reads a real receiver's status page, opens a real receiver with
 a URL built by the application's own code, and reads back the frequency, mode and zoom
 the page actually settled on. It now does the same for all five Numbers & Mystery
-stations.
+stations. Each receiver navigation is timeout-bounded, and a slow receiver fails only its
+own attempt: the script reports it and moves on to the next candidate.
 
 ### 4. The Numbers & Mystery journey - `npm run verify:numbers`
 

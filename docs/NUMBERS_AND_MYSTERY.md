@@ -116,8 +116,8 @@ The script ([`scripts/refresh-numbers.ts`](../scripts/refresh-numbers.ts)):
 ```json
 {
   "schema": 1,
-  "generatedAt": "2026-10-31T11:14:40.239Z",
-  "lastVerifiedAt": "2026-10-31T11:14:40.239Z",
+  "generatedAt": "2026-11-08T20:57:47.628Z",
+  "lastVerifiedAt": "2026-11-08T20:57:47.628Z",
   "source": {
     "name": "Priyom.org public transmission calendar",
     "url": "https://calendar2.priyom.org/events",
@@ -125,8 +125,8 @@ The script ([`scripts/refresh-numbers.ts`](../scripts/refresh-numbers.ts)):
   },
   "window": { "from": "...", "to": "..." },
   "transmissions": [
-    { "station": "E11", "startUtc": "2026-10-31T14:30:00.000Z",
-      "frequencyKHz": 14972, "modes": ["usb"], "target": null, "note": null }
+    { "station": "E11", "startUtc": "2026-11-08T20:00:00.000Z",
+      "frequencyKHz": 5082, "modes": ["usb"], "target": null, "note": null }
   ]
 }
 ```

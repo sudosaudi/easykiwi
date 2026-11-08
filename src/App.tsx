@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ChoiceList } from "./components/ChoiceList";
 import { Notice, type NoticeTone } from "./components/Notice";
@@ -14,7 +14,7 @@ import {
   describeShowingCount,
   FIGURES_PROVENANCE,
 } from "./core/counts";
-import { formatFrequencyKHz } from "./core/format";
+import { formatFrequencyKHz, formatTimestamp } from "./core/format";
 import { buildTuningUrl } from "./core/kiwiUrl";
 import {
   fixedTargetOf,
@@ -23,7 +23,7 @@ import {
 } from "./core/numbers";
 import { parseRequest } from "./core/parse";
 import { getPreset, type Preset } from "./core/presets";
-import type { Region } from "./core/regions";
+import { REGIONS, type Region } from "./core/regions";
 import { parseRoute, routeHash, type Route } from "./core/route";
 import { countUsableReceivers, selectReceivers, SORT_OPTIONS, type SortKey } from "./core/select";
 import { describeSnapshotDate } from "./core/snapshot";
@@ -70,10 +70,11 @@ function listenTargetFromRoute(route: Route): NumbersTuneRequest | null {
 
 export default function App() {
   const directory = useReceivers();
-  const { schedule, state: scheduleState } = useSchedule();
-  const now = useNow();
-
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  const { schedule, state: scheduleState } = useSchedule(
+    route.view === "numbers" || route.view === "station",
+  );
+  const now = useNow();
   const [preset, setPreset] = useState<Preset | null>(null);
   const [custom, setCustom] = useState<{
     frequencyKHz: number;
@@ -203,6 +204,47 @@ export default function App() {
 
   // The guided first step: the one signal that transmits continuously, all year.
   const starterPreset = getPreset("wwv-10");
+
+  /**
+   * The name of the page, for the tab and for a screen reader.
+   */
+  const documentTitle = (() => {
+    if (route.view === "numbers") return "Numbers & Mystery — EasyKiwi";
+    if (route.view === "station") {
+      const station = getNumbersStation(route.stationId);
+      return station ? `${station.title} — EasyKiwi` : "Numbers & Mystery — EasyKiwi";
+    }
+    if (route.view === "listen" && listenTarget) {
+      return `${listenTarget.station.title} — ${formatFrequencyKHz(
+        listenTarget.frequencyKHz,
+      )} ${listenTarget.mode.toUpperCase()} — EasyKiwi`;
+    }
+    if (frequencyKHz !== null) {
+      return `${formatFrequencyKHz(frequencyKHz)} ${mode?.toUpperCase() ?? ""} — EasyKiwi`;
+    }
+    return "EasyKiwi — find a radio to listen to";
+  })();
+
+  /**
+   * Tell the visitor that the page has changed.
+   *
+   * The heading of the new page is given the focus, so a screen reader
+   * announces it and the keyboard does not stay on a button that is no
+   * longer on the page. The first page is left alone: nobody asked for a
+   * change then.
+   */
+  const firstPage = useRef(true);
+  useEffect(() => {
+    document.title = documentTitle;
+
+    if (firstPage.current) {
+      firstPage.current = false;
+      return;
+    }
+
+    const heading = document.querySelector<HTMLElement>("main h1");
+    heading?.focus();
+  }, [documentTitle, route]);
 
   const buildUrl = (receiver: Receiver): string =>
     buildTuningUrl(receiver, {
@@ -484,7 +526,15 @@ export default function App() {
             Numbers &amp; Mystery
           </a>
         </nav>
-        {directory.state === "ready" && !directory.stale ? (
+        {route.view === "numbers" || route.view === "station" ? (
+          <p className="muted small">
+            {scheduleState === "ready" && schedule
+              ? `The saved transmission schedule was checked on ${formatTimestamp(
+                  schedule.lastVerifiedAt,
+                )}.`
+              : "The saved transmission schedule could not be read."}
+          </p>
+        ) : directory.state === "ready" && !directory.stale ? (
           <p className="muted small">
             {describeDatasetCount({
               listed: directory.receivers.length,
@@ -607,7 +657,7 @@ export default function App() {
               onSearch={handleSearch}
             />
 
-            <h1 id="selection-heading">
+            <h1 id="selection-heading" tabIndex={-1}>
               {listenTarget
                 ? listenTarget.station.title
                 : selectionSummary
@@ -685,19 +735,40 @@ export default function App() {
               <h2 className="section-heading">
                 Receivers for {formatFrequencyKHz(frequencyKHz)}
               </h2>
-              <div className="sort-control">
-                <label htmlFor="sort-receivers">Sort by</label>
-                <select
-                  id="sort-receivers"
-                  value={sort}
-                  onChange={(event) => setSort(event.target.value as SortKey)}
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+              <div className="list-controls">
+                <div className="sort-control">
+                  <label htmlFor="region-receivers">Region</label>
+                  <select
+                    id="region-receivers"
+                    title="Only receivers whose published location mentions a place in this region."
+                    value={region?.id ?? ""}
+                    onChange={(event) => {
+                      const chosen = REGIONS.find((entry) => entry.id === event.target.value);
+                      setRegion(chosen ?? null);
+                    }}
+                  >
+                    <option value="">Anywhere</option>
+                    {REGIONS.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sort-control">
+                  <label htmlFor="sort-receivers">Sort by</label>
+                  <select
+                    id="sort-receivers"
+                    value={sort}
+                    onChange={(event) => setSort(event.target.value as SortKey)}
+                  >
+                    {SORT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
 

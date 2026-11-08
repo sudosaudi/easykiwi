@@ -18,14 +18,13 @@ import {
   type ScheduleState,
 } from "../core/schedule";
 import type { Mode } from "../core/types";
+import { Explain } from "./Explain";
 
 /** How many upcoming transmissions a card lists. */
 const LISTED_TRANSMISSIONS = 4;
 
-/** What the visitor has picked on each card. */
+/** What the visitor has picked on a card. */
 interface CardChoice {
-  /** Which of the listed transmissions is selected. */
-  index: number;
   /** The mode, when the visitor has chosen one. */
   mode: Mode | null;
 }
@@ -120,14 +119,17 @@ export function StationCard({
   const transmissions = useStationSchedule(schedule, station, now);
   const fixed = fixedTargetOf(station);
 
-  const [choice, setChoice] = useState<CardChoice>({ index: 0, mode: null });
+  const [choice, setChoice] = useState<CardChoice>({ mode: null });
 
-  const selected = transmissions[choice.index] ?? transmissions[0] ?? null;
+  const selected = transmissions[0] ?? null;
   const selectedMode: Mode | null = selected
     ? selected.modes.includes(choice.mode as Mode)
       ? (choice.mode as Mode)
       : (selected.modes[0] ?? null)
     : null;
+
+  /** The transmissions other than the one shown above. */
+  const otherTransmissions = transmissions.slice(1);
 
   const modes = selected ? selected.modes : [];
   const multiMode = modes.length > 1;
@@ -188,10 +190,9 @@ export function StationCard({
                 id={`mode-${station.id}`}
                 value={selectedMode ?? ""}
                 onChange={(event) =>
-                  setChoice((current) => ({
-                    ...current,
+                  setChoice({
                     mode: event.target.value as Mode,
-                  }))
+                  })
                 }
               >
                 {modes.map((mode) => (
@@ -224,11 +225,10 @@ export function StationCard({
         </div>
       )}
 
-      {transmissions.length > 0 ? (
-        <details className="explain">
-          <summary>Other scheduled transmissions</summary>
+      {otherTransmissions.length > 0 ? (
+        <Explain summary="Other scheduled transmissions">
           <ul className="transmissions">
-            {transmissions.map((transmission, index) => (
+            {otherTransmissions.map((transmission, index) => (
               <TransmissionRow
                 key={`${transmission.startUtc}-${transmission.frequencyKHz}-${index}`}
                 transmission={transmission}
@@ -237,15 +237,12 @@ export function StationCard({
               />
             ))}
           </ul>
-        </details>
+        </Explain>
       ) : null}
 
-      <details className="explain">
-        <summary>What you will hear</summary>
-        <div className="explain-body">
-          <p>{station.whatYouHear}</p>
-        </div>
-      </details>
+      <Explain summary="What you will hear">
+        <p>{station.whatYouHear}</p>
+      </Explain>
 
       <p className="card-actions">
         <button
@@ -311,7 +308,9 @@ export function NumbersHub({
         </button>
       </p>
 
-      <h1 id="numbers-heading">Numbers &amp; Mystery</h1>
+      <h1 id="numbers-heading" tabIndex={-1}>
+        Numbers &amp; Mystery
+      </h1>
       <p className="lede">
         Five broadcasts that do not sound like anything else on shortwave. A hum that has not
         stopped since 1976, three number stations that read out digits to somebody, and one that

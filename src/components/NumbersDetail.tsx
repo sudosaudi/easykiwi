@@ -14,6 +14,7 @@ import {
   type ScheduleState,
 } from "../core/schedule";
 import type { Mode } from "../core/types";
+import { Explain } from "./Explain";
 
 /** How many upcoming transmissions the detail page lists. */
 const LISTED_TRANSMISSIONS = 12;
@@ -105,7 +106,9 @@ export function NumbersDetail({
         </a>
       </p>
 
-      <h1 id="station-heading">{station.title}</h1>
+      <h1 id="station-heading" tabIndex={-1}>
+        {station.title}
+      </h1>
 
       <p className="chip-row">
         <span className="chip">{station.enigmaId}</span>
@@ -142,12 +145,9 @@ export function NumbersDetail({
         ) : null}
       </p>
 
-      <details className="explain" open>
-        <summary>What you will hear</summary>
-        <div className="explain-body">
-          <p>{station.whatYouHear}</p>
-        </div>
-      </details>
+      <Explain summary="What you will hear" open>
+        <p>{station.whatYouHear}</p>
+      </Explain>
 
       <section className="detail-block" aria-labelledby="station-frequency-heading">
         <h2 id="station-frequency-heading">Frequency and mode</h2>

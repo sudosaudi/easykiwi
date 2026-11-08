@@ -31,6 +31,22 @@ const ROOT = resolve(HERE, "..");
 /** How many receivers we try before giving up on a preset. */
 const RECEIVER_TRIES = 3;
 
+/**
+ * How long one receiver gets to answer a navigation before we move on.
+ *
+ * A slow receiver must fail its own attempt, not abort the whole live run.
+ */
+const NAVIGATION_TIMEOUT_MS = 20_000;
+
+interface CdpConnection {
+  send(
+    method: string,
+    params?: Record<string, unknown>,
+    timeoutMs?: number,
+  ): Promise<unknown>;
+  eval<T = unknown>(expression: string): Promise<T>;
+}
+
 interface PageState {
   frequency: string | null;
   mode: string | null;
@@ -40,9 +56,7 @@ interface PageState {
 }
 
 /** Read what the receiver thinks it is tuned to. */
-async function readPageState(cdp: {
-  eval<T = unknown>(expression: string): Promise<T>;
-}): Promise<PageState> {
+async function readPageState(cdp: CdpConnection): Promise<PageState> {
   return cdp.eval<PageState>(`(() => {
     const input = document.getElementById('id-freq-input');
     return {
@@ -56,9 +70,7 @@ async function readPageState(cdp: {
 }
 
 /** Every frequency field the page shows, so we can see what it really read. */
-async function readPageFields(cdp: {
-  eval<T = unknown>(expression: string): Promise<T>;
-}): Promise<unknown> {
+async function readPageFields(cdp: CdpConnection): Promise<unknown> {
   return cdp.eval(`(() => {
     const out = {};
     for (const el of document.querySelectorAll('[id*="freq"]')) {
@@ -78,7 +90,7 @@ async function readPageFields(cdp: {
 
 /** Wait until the page shows the frequency we asked for. */
 async function waitForTuning(
-  cdp: { eval<T = unknown>(expression: string): Promise<T> },
+  cdp: CdpConnection,
   expectedKHz: number,
   timeoutMs = 90_000,
 ): Promise<PageState | null> {
@@ -98,6 +110,25 @@ async function waitForTuning(
     }
   }
   return last;
+}
+
+/**
+ * Open a receiver, but never let one slow receiver abort the whole live run.
+ *
+ * Returns an error message when the navigation did not complete in time, and
+ * null when it did. The caller reports the failed attempt and moves on to the
+ * next candidate.
+ */
+async function navigateToReceiver(
+  cdp: CdpConnection,
+  url: string,
+): Promise<string | null> {
+  try {
+    await cdp.send("Page.navigate", { url }, NAVIGATION_TIMEOUT_MS);
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
 
 function ok(label: string, detail = ""): void {
@@ -165,8 +196,21 @@ async function main(): Promise<void> {
       });
       console.log(`\n  opening ${url}`);
 
-      await cdp.send("Page.navigate", { url });
-      const state = await waitForTuning(cdp, preset.frequencyKHz);
+      const navigationError = await navigateToReceiver(cdp, url);
+      if (navigationError) {
+        fail(
+          `the receiver opened and tuned (${receiver.url})`,
+          `navigation failed: ${navigationError}`,
+        );
+        continue;
+      }
+
+      let state: PageState | null = null;
+      try {
+        state = await waitForTuning(cdp, preset.frequencyKHz);
+      } catch {
+        state = null;
+      }
 
       if (!state || !state.frequency) {
         fail(`the receiver opened and tuned (${receiver.url})`, "the page never showed a frequency");
@@ -174,7 +218,12 @@ async function main(): Promise<void> {
       }
 
       const shown = Number.parseFloat(state.frequency);
-      const fields = await readPageFields(cdp);
+      let fields: unknown = null;
+      try {
+        fields = await readPageFields(cdp);
+      } catch {
+        fields = null;
+      }
       console.log(`  page fields: ${JSON.stringify(fields)}`);
 
       const tuned = Math.abs(shown - preset.frequencyKHz) < 1;
@@ -187,13 +236,13 @@ async function main(): Promise<void> {
           `the receiver opened and tuned (${receiver.url})`,
           `page shows ${shown} kHz (${(shown / 1000).toFixed(3)} MHz), mode ${mode || "?"}, zoom ${state.zoom ?? "?"}`,
         );
-      } else {
-        fail(
-          `the receiver opened and tuned (${receiver.url})`,
-          `page shows ${shown} kHz, mode ${mode || "?"}, zoom ${state.zoom ?? "?"}, expected ${preset.frequencyKHz} kHz / ${preset.mode} / z${preset.zoom}`,
-        );
+        break;
       }
-      break;
+
+      fail(
+        `the receiver opened and tuned (${receiver.url})`,
+        `page shows ${shown} kHz, mode ${mode || "?"}, zoom ${state.zoom ?? "?"}, expected ${preset.frequencyKHz} kHz / ${preset.mode} / z${preset.zoom}`,
+      );
     }
   } finally {
     chromeProcess.kill("SIGKILL");
@@ -216,14 +265,37 @@ async function main(): Promise<void> {
           extension: ft8.extension,
         });
         console.log(`\n  opening ${url}`);
-        await cdp.send("Page.navigate", { url });
-        const state = await waitForTuning(cdp, ft8.frequencyKHz);
-        const extension = await cdp.eval<{ name: string | null; hasPanel: boolean }>(
-          `(() => ({
-            name: typeof window.extint === 'object' && window.extint ? (window.extint.current_ext_name ?? null) : null,
-            hasPanel: document.body.innerHTML.includes('ft8'),
-          }))()`,
-        );
+
+        const navigationError = await navigateToReceiver(cdp, url);
+        if (navigationError) {
+          fail(
+            `the FT8 address opened a receiver (${receiver.url})`,
+            `navigation failed: ${navigationError}`,
+          );
+          continue;
+        }
+
+        let state: PageState | null = null;
+        try {
+          state = await waitForTuning(cdp, ft8.frequencyKHz);
+        } catch {
+          state = null;
+        }
+
+        let extension: { name: string | null; hasPanel: boolean } = {
+          name: null,
+          hasPanel: false,
+        };
+        try {
+          extension = await cdp.eval<{ name: string | null; hasPanel: boolean }>(
+            `(() => ({
+              name: typeof window.extint === 'object' && window.extint ? (window.extint.current_ext_name ?? null) : null,
+              hasPanel: document.body.innerHTML.includes('ft8'),
+            }))()`,
+          );
+        } catch {
+          extension = { name: null, hasPanel: false };
+        }
 
         if (!state || !state.frequency) {
           fail(`the FT8 address opened a receiver (${receiver.url})`, "the page never showed a frequency");
@@ -233,6 +305,7 @@ async function main(): Promise<void> {
           `the FT8 address opened a receiver (${receiver.url})`,
           `tuned to ${state.frequency} kHz, extension ${extension.name ?? "not installed on this receiver"}`,
         );
+        break;
       }
     } finally {
       chromeProcess2.kill("SIGKILL");
@@ -318,8 +391,21 @@ async function main(): Promise<void> {
           });
           console.log(`\n  opening ${url}`);
 
-          await cdp.send("Page.navigate", { url });
-          const state = await waitForTuning(cdp, check.frequencyKHz, 45_000);
+          const navigationError = await navigateToReceiver(cdp, url);
+          if (navigationError) {
+            fail(
+              `the receiver opened and tuned for ${check.label} (${receiver.url})`,
+              `navigation failed: ${navigationError}`,
+            );
+            continue;
+          }
+
+          let state: PageState | null = null;
+          try {
+            state = await waitForTuning(cdp, check.frequencyKHz, 45_000);
+          } catch {
+            state = null;
+          }
 
           if (!state || !state.frequency) {
             fail(
@@ -340,13 +426,13 @@ async function main(): Promise<void> {
               `page shows ${shown} kHz (${(shown / 1000).toFixed(3)} MHz), mode ${mode || "?"}`,
             );
             proved = true;
-          } else {
-            fail(
-              `the receiver opened and tuned for ${check.label} (${receiver.url})`,
-              `page shows ${shown} kHz, mode ${mode || "?"}, expected ${check.frequencyKHz} kHz / ${check.mode}`,
-            );
+            break;
           }
-          break;
+
+          fail(
+            `the receiver opened and tuned for ${check.label} (${receiver.url})`,
+            `page shows ${shown} kHz, mode ${mode || "?"}, expected ${check.frequencyKHz} kHz / ${check.mode}`,
+          );
         }
         if (!proved) {
           /* the failure was already reported above */

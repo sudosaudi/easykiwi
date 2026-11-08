@@ -217,6 +217,10 @@ describe("parseRequest", () => {
 
 describe("matchesRegion", () => {
   const europe = REGIONS.find((region) => region.id === "europe")!;
+  const oceania = REGIONS.find((region) => region.id === "oceania")!;
+  const northAmerica = REGIONS.find((region) => region.id === "north-america")!;
+  const asia = REGIONS.find((region) => region.id === "asia")!;
+  const middleEast = REGIONS.find((region) => region.id === "middle-east")!;
 
   it("matches a receiver whose location names a European country", () => {
     expect(matchesRegion("Assen | Netherlands", europe)).toBe(true);
@@ -229,5 +233,32 @@ describe("matchesRegion", () => {
 
   it("matches everything when no region was asked for", () => {
     expect(matchesRegion("Sydney | Australia", null)).toBe(true);
+  });
+
+  it("matches the name an operator wrote in their own language", () => {
+    expect(matchesRegion("Chichester UK", europe)).toBe(true);
+    expect(matchesRegion("Somewhere, Deutschland", europe)).toBe(true);
+    expect(matchesRegion("Jokela, Suomi", europe)).toBe(true);
+  });
+
+  it("matches a sub-national name when no country was published", () => {
+    expect(matchesRegion("Half Moon Bay, California", northAmerica)).toBe(true);
+    expect(matchesRegion("Kitchener, Ontario", northAmerica)).toBe(true);
+    expect(matchesRegion("Hobart, Tasmania", oceania)).toBe(true);
+  });
+
+  it("does not mistake one place for another", () => {
+    // "romania" contains "oman", and "indiana" contains "india".
+    expect(matchesRegion("Bucharest, Romania", middleEast)).toBe(false);
+    expect(matchesRegion("Edinburgh, Indiana USA", asia)).toBe(false);
+    // "wales" inside "new south wales" is New South Wales.
+    expect(matchesRegion("Sydney, New South Wales, Australia", europe)).toBe(false);
+    expect(matchesRegion("Sydney, New South Wales, Australia", oceania)).toBe(true);
+    // ...but Wales is still Wales.
+    expect(matchesRegion("Merthyr Tydfil, South Wales, UK", europe)).toBe(true);
+  });
+
+  it("does not match a short name inside a longer word", () => {
+    expect(matchesRegion("Edogawa-ku, Tokyo, Japan", europe)).toBe(false);
   });
 });

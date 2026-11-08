@@ -80,7 +80,7 @@ export class CDP {
     this.handlers.get(method).push(handler);
   }
 
-  send(method, params = {}) {
+  send(method, params = {}, timeoutMs = 60_000) {
     const id = ++this.nextId;
     this.socket.send(JSON.stringify({ id, method, params }));
     return new Promise((resolve, reject) => {
@@ -90,7 +90,7 @@ export class CDP {
           this.pending.delete(id);
           reject(new Error(`Timed out waiting for ${method}`));
         }
-      }, 60_000);
+      }, timeoutMs);
     });
   }
 

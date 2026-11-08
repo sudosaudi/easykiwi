@@ -9,13 +9,16 @@ import type { ReactNode } from "react";
  */
 export function Explain({
   summary,
+  open = false,
   children,
 }: {
   summary: string;
+  /** Whether the disclosure starts open. */
+  open?: boolean;
   children: ReactNode;
 }) {
   return (
-    <details className="explain">
+    <details className="explain" open={open}>
       <summary>{summary}</summary>
       <div className="explain-body">{children}</div>
     </details>

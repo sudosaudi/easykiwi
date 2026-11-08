@@ -3,7 +3,7 @@
 What has actually been verified about EasyKiwi's listening journey, what has not, and
 how you can check the rest yourself in about five minutes.
 
-Everything below was measured on this machine on **28 October 2026**, against the real
+Everything below was measured on this machine on **8 November 2026**, against the real
 public receiver directory and real receivers. The commands that produced each result
 are named, so you can repeat them.
 
@@ -17,11 +17,11 @@ can hear a broadcast".
 
 | # | Outcome | Status | Evidence |
 | --- | --- | --- | --- |
-| **A** | The receiver list can be retrieved | **Verified, with a resilience fix** | `npm run verify:live` reads the live list (876 usable receivers, 0 unusable). The first version of this app had a single source and failed outright in one visitor's browser; see section 3. |
-| **B** | Suitable receivers are selected | **Verified** | 147 unit tests, including the frequency coverage, the hard filters and the ordering; plus `npm run verify:live`, which selects 3 candidates for the 20 m band and opens one. |
+| **A** | The receiver list can be retrieved | **Verified, with a resilience fix** | `npm run verify:live` reads the live list (849 usable receivers, 0 unusable, generated 2026-11-04). The first version of this app had a single source and failed outright in one visitor's browser; see section 3. |
+| **B** | Suitable receivers are selected | **Verified** | 240 unit tests, including the frequency coverage, the hard filters, region matching and the ordering; plus `npm run verify:live`, which selects 3 candidates for the 20 m band and opens one. |
 | **C** | The tuning URL is constructed correctly | **Verified** | Every preset is round-tripped through a faithful copy of the upstream parser (`src/core/kiwiUrl.ts`, `tests/kiwiUrl.test.ts`), and the live script opens the address it builds. |
 | **D** | A real receiver loads the intended frequency and mode | **Verified** | `npm run verify:live` and `npm run verify:audio`: the receiver's own page reports `14200.00 kHz`, mode `usb`, zoom `10` after opening our URL. Also verified at 10.000 MHz AM (WWV) and at 14.900 MHz USB. |
-| **E** | The receiver's audio transport connects | **Verified at the protocol level** | `npm run verify:audio`: the WebSocket to the receiver's audio stream completes the handshake with **101 Switching Protocols**, **405 frames** arrive, the page reports `audio_running = true`, and its sample counter grows (19,680 → 91,680 samples in six seconds). |
+| **E** | The receiver's audio transport connects | **Verified at the protocol level** | `npm run verify:audio`: the WebSocket to the receiver's audio stream completes the handshake with **101 Switching Protocols**, **435 frames** arrive, the page reports its audio as running, and its sample counter grows (25,920 → 97,920 samples). |
 | **F** | Actual radio audio is audible to a person | **NOT verified here** | A headless browser has no loudspeaker. See section 4 for the manual procedure. |
 
 ### What E does and does not prove
@@ -206,14 +206,14 @@ the final report.
 | --- | --- |
 | `npm run lint` | clean |
 | `npm run typecheck` | clean |
-| `npm test` | 224 passed (12 files) |
-| `npm run build` | built; 291 kB of JavaScript (90 kB gzipped) |
-| `npm run test:browser` | 82 of 82 checks passed - the journey, the fallback states, the phone and tablet sizes, accessibility, and the Numbers & Mystery collection |
-| `npm run verify:live` | passed - directory, status page, a receiver opened and tuned, and all five Numbers & Mystery stations opened and tuned |
+| `npm test` | 240 passed (12 files) |
+| `npm run build` | built; 297.38 kB of JavaScript (92.40 kB gzipped) |
+| `npm run test:browser` | 95 of 95 checks passed - the journey, the fallback states, the phone and tablet sizes, accessibility, region filtering, page title/focus changes, and the Numbers & Mystery collection |
+| `npm run verify:live` | passed - directory (849 usable receivers), status page, a receiver opened and tuned, and all five Numbers & Mystery stations opened and tuned |
 | `npm run verify:numbers` | 20 of 20 checks passed - the whole collection journey against real receivers |
-| `npm run verify:audio` | passed - handshake 101, 405 frames, `audio_running = true`, sample counter growing |
+| `npm run verify:audio` | passed - handshake 101, 435 frames, audio running, sample counter growing |
 | `npm run refresh:snapshot` | wrote `public/receivers.snapshot.json`: 868 receivers, 352 kB |
-| `npm run refresh:numbers` | wrote `public/numbers.schedule.json`: 921 transmissions, 113 kB, verified 2026-10-31 |
+| `npm run refresh:numbers` | wrote `public/numbers.schedule.json`: 975 transmissions, 120 kB, verified 2026-11-08 |
 
 ---
 
@@ -233,12 +233,15 @@ station transmits and **on which frequency**, and that comes from a third party.
 | The details page keeps fact and theory apart | `npm run verify:numbers` | **Verified** - separate *What is established*, *What Priyom reports* and *Theory, not fact* lists, with source links |
 | **V32 opens a receiver at 7910 kHz USB** | `npm run verify:numbers` | **Verified** - the address the application built was opened, and the receiver's own page reported `7910.00` kHz and mode `usb` |
 | **The Buzzer opens a receiver at 4625 kHz USB** | `npm run verify:numbers` | **Verified** - the receiver's own page reported `4625.00` kHz and mode `usb` |
-| **A scheduled transmission opens at its own frequency and mode** | `npm run verify:numbers` | **Verified** - E11's next scheduled transmission (14 972 kHz USB) was opened and the receiver's own page reported `14972.00` kHz and mode `usb` |
-| The same five stations open against real receivers outside the browser test | `npm run verify:live` | **Verified** - all five, including M12 at 11 564 kHz in `cw` |
+| **A scheduled transmission opens at its own frequency and mode** | `npm run verify:numbers` | **Verified** - E11's next scheduled transmission (8 102 kHz USB, scheduled 2026-11-09T03:15:00Z) was opened and the receiver's own page reported `8102.00` kHz and mode `usb` |
+| The same five stations open against real receivers outside the browser test | `npm run verify:live` | **Verified** - all five, including M12 at 11 156 kHz in `cw` |
 | The schedule is shown in the visitor's own time zone | unit test | **Verified** - the same instant renders as `2:00 AM` under `TZ=UTC` and `5:00 AM` under `TZ=Asia/Riyadh` |
 | The saved schedule is well formed and honest | unit test reading the real file | **Verified** - every entry has a frequency and at least one mode; the file names its source and its verification date |
 | "No receiver to offer" is stated plainly | browser test with a shortwave-blind directory | **Verified** - *"None of the 1 listed receivers can serve 4.625 MHz."* |
 | A station with no frequency of its own is never given a default | unit test | **Verified** - E11, V13 and M12 have no fixed frequency, and their Tune In button is attached to a scheduled transmission |
+| Region filtering uses whole-word, longest-match and aliases | unit test + browser test | **Verified** - Romania is not counted as the Middle East, Indiana is not counted as India, New South Wales is not counted as Wales, and the Region control narrows the receiver list or states plainly when a region has none |
+| Route changes are announced | browser test | **Verified** - opening the collection sets the title to `Numbers & Mystery — EasyKiwi` and moves focus to the new page heading |
+| Dark mode is available | `npm run screenshots` | **Verified visually** - desktop-dark-choices.png and desktop-dark-numbers.png render the same interface through the system dark preference |
 
 ### 7.2 What was deliberately not built
 
@@ -248,7 +251,8 @@ station transmits and **on which frequency**, and that comes from a third party.
 - **No invented default frequency** for a station that has none.
 - **No live fetch of the schedule.** The source only allows its own website to read it,
   so the schedule is a file that ships with the application and is refreshed by a
-  script. See [NUMBERS_AND_MYSTERY.md](NUMBERS_AND_MYSTERY.md).
+  script. It is fetched only when the collection is opened, not on the home page.
+  See [NUMBERS_AND_MYSTERY.md](NUMBERS_AND_MYSTERY.md).
 
 ### 7.3 What is still not verified
 

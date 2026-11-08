@@ -55,8 +55,8 @@ What was measured from this machine:
 
 | Source | Result |
 | --- | --- |
-| `https://cdn.aethersdr.com/kiwi.json` | **200**, 876 usable receivers, CORS allowed |
-| `https://files.kiwisdr.com/public/kiwi.json` | 403 (a proxy denial page, not the origin) |
+| `https://cdn.aethersdr.com/kiwi.json` | **200**, 849 usable receivers (generated 2026-11-04), CORS allowed |
+| `https://files.kiwisdr.com/public/kiwi.json` | 404 (the origin answered not found) |
 | `https://api.kiwisdr.org/api/receivers` | does not resolve from here |
 | `https://www.kiwisdr.org/` | does not resolve from here |
 
@@ -81,7 +81,7 @@ their age.
 | `snr` / `snr_all` | signal quality, and a reason we can show | |
 | `ant_connected` | excludes receivers with a disconnected antenna | Missing means unknown, not connected |
 | `flagged` | the operator's own flag - those receivers are left out | |
-| `freq_offset` | receivers whose dial scale is shifted are left out | A dial frequency would land on the wrong signal |
+| `freq_offset` | receivers whose dial scale is shifted by at least 100 Hz are left out | A dial frequency would land on the wrong signal. The directory publishes this in hertz, not kilohertz |
 | `status`, `offline` | what the directory says about the state | |
 | `ext_api` | decides whether we may read the receiver's status page | See section 4 |
 | `uptime` | a reason we can show | |
@@ -218,8 +218,8 @@ The rules:
 
 | Kind | Tool | What it covers |
 | --- | --- | --- |
-| Unit | Vitest | Normalisation, frequency coverage, filtering and ordering, URL construction against a copy of the upstream parser, status parsing and availability levels, cache behaviour, the natural-language parser |
-| Browser | A small Chrome DevTools Protocol harness (`tests/browser/run.mjs`) | The whole journey, plus the states that are easy to get wrong: a request we did not understand, a frequency with no mode, a directory that is down, a directory that is down with a saved copy, and a phone-sized screen |
+| Unit | Vitest | 240 tests: normalisation, frequency coverage, filtering and ordering, region matching, URL construction against a copy of the upstream parser, status parsing and availability levels, cache behaviour, the natural-language parser |
+| Browser | A small Chrome DevTools Protocol harness (`tests/browser/run.mjs`) | 95 checks: the whole journey, plus the states that are easy to get wrong: a request we did not understand, a frequency with no mode, a directory that is down, a directory that is down with a saved copy, region filtering, page title/focus changes, and a phone-sized screen |
 | Live | `npm run verify:live` | The real directory, a real status page, and real receivers opened and read back |
 | Live | `npm run verify:audio` | The audio transport: the WebSocket handshake, the frames that arrived, the page's audio state and sample counter, and the tuning - reported as transport evidence, never as proof of audible reception |
 
@@ -323,3 +323,40 @@ them.
 **Why:** the collection has no special powers and needs none. A receiver that can reach
 7910 kHz can reach 14.200 MHz. The only thing the collection adds is the *frequency and
 mode* - and those always come from the source, never from a default.
+
+### 9.7 Region matching is whole-word, longest-match, and alias-aware
+
+**Chosen:** region filtering in `src/core/regions.ts` matches place names in the
+receiver's published location as whole words, and a shorter place name that is part of a
+longer matched name does not count on its own. The place lists include operator
+aliases, local-language names, and subnational names (`uk`, `deutschland`, `suomi`,
+US states, Canadian provinces, Australian states).
+
+**Why:** a plain substring match creates false positives in both directions: "romania"
+contains "oman", "indiana" contains "india", and "wales" appears inside "new south
+wales" in Australia. It also misses receivers whose operators published a state or
+province instead of a country. The measured snapshot improved from 634 to 732 of 868
+receivers placed in a region after these changes. The Region control tells the visitor
+what it matched by keeping the plain published location visible on each receiver row.
+
+### 9.8 The saved schedule is fetched only when the collection needs it
+
+**Chosen:** `useSchedule()` starts loading `public/numbers.schedule.json` only when the
+numbers or station route is opened, and caches the result for the rest of the visit.
+
+**Why:** the home page does not use the schedule, so it should not pay for it. Keeping
+the fetched file is still useful, so returning to the collection is instant. The hook
+also distinguishes *"the schedule could not be read"* from *"no transmission is
+scheduled"*, so a failed read is no longer reported as an empty schedule.
+
+### 9.9 Route changes are announced, and appearance is system-driven
+
+**Chosen:** route changes update `document.title` and move focus to the new page's
+heading. Dark mode is implemented by giving the existing CSS custom properties dark
+values under `prefers-color-scheme`, with `color-scheme: light dark` and matching
+`theme-color` metadata.
+
+**Why:** SPA-style route changes need a spoken and visible sense of a new page. The
+whole interface is already built from custom properties, so dark mode can be honest and
+small: the same components, the same structure, different values rather than a second
+stylesheet.

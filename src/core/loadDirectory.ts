@@ -4,11 +4,11 @@
  * The order of business:
  *
  * 1. The live list is tried, source by source.
- * 2. If no live source answers, the copy of the list that ships with the
- *    application is used, clearly labelled with the date it was made.
- * 3. If that is not available either, the copy saved in the browser is used
- *    and labelled as old.
- * 4. If there is nothing at all, the failure is explained - which sources
+ * 2. If no live source answers, the two saved copies are considered: the
+ *    copy saved in this browser, and the copy that ships with the
+ *    application. Whichever is **newer** is used, and it is labelled as a
+ *    copy with the date it was made.
+ * 3. If there is nothing at all, the failure is explained - which sources
  *    were tried, why they failed, and what the visitor can do about it.
  *
  * A failed download never destroys a good cached list, and never replaces the

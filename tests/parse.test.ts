@@ -29,6 +29,83 @@ describe("readFrequency", () => {
     expect(readFrequency("a quiet receiver")).toBeNull();
     expect(readFrequency("")).toBeNull();
   });
+
+  it("does not read a number that is part of a name", () => {
+    // A station identifier is not a frequency. "UVB-76" is a station, and
+    // "V32" is a station - neither is 76 MHz or 32 MHz.
+    expect(readFrequency("uvb-76")).toBeNull();
+    expect(readFrequency("v32")).toBeNull();
+    expect(readFrequency("e11")).toBeNull();
+  });
+
+  it("does not read a bare number that falls outside the shortwave band", () => {
+    // With no unit there is no way to be sure, so we only accept a bare
+    // number that lands where a shortwave receiver would be listening.
+    expect(readFrequency("76")).toBeNull();
+    expect(readFrequency("14200")).toBe(14200);
+  });
+});
+
+describe("a band name", () => {
+  it("takes each band to its own frequency", () => {
+    expect(parseRequest("80m").frequencyKHz).toBe(3750);
+    expect(parseRequest("30m").frequencyKHz).toBe(10125);
+    expect(parseRequest("20m").frequencyKHz).toBe(14200);
+    expect(parseRequest("17m").frequencyKHz).toBe(18118);
+    expect(parseRequest("15m").frequencyKHz).toBe(21225);
+    expect(parseRequest("10m").frequencyKHz).toBe(28850);
+  });
+
+  it("keeps the mode that band normally uses", () => {
+    expect(parseRequest("15m").mode).toBe("usb");
+    expect(parseRequest("40m").mode).toBe("lsb");
+    expect(parseRequest("80m").mode).toBe("lsb");
+  });
+
+  it("names the band, so the heading is not a bare number", () => {
+    expect(parseRequest("15m").title).toBe("15 m amateur band");
+    expect(parseRequest("15m").explanation).toMatch(/15 m/);
+  });
+
+  it("puts Morse code at the bottom of the band that was named", () => {
+    const parsed = parseRequest("20m morse code");
+    expect(parsed.presetId).toBe("cw-20m");
+    expect(parsed.frequencyKHz).toBe(14020);
+    expect(parsed.mode).toBe("cw");
+    expect(parseRequest("40m morse").frequencyKHz).toBe(7020);
+  });
+
+  it("says when it is tuning to the middle of a band", () => {
+    expect(parseRequest("15m").notes.join(" ")).toMatch(/middle of it/i);
+  });
+});
+
+describe("the Numbers & Mystery collection", () => {
+  it("is found by name", () => {
+    const parsed = parseRequest("the buzzer");
+    expect(parsed.collection).toBe(true);
+    expect(parsed.stationId).toBe("buzzer");
+    expect(parsed.frequencyKHz).toBeNull();
+  });
+
+  it("is found by the name of one of its stations", () => {
+    expect(parseRequest("uvb-76").stationId).toBe("buzzer");
+    expect(parseRequest("V32").stationId).toBe("v32");
+    expect(parseRequest("oblique").stationId).toBe("e11");
+    expect(parseRequest("new star").stationId).toBe("v13");
+    expect(parseRequest("M12").stationId).toBe("m12");
+  });
+
+  it("is found by the name of the collection itself", () => {
+    expect(parseRequest("numbers station").collection).toBe(true);
+    expect(parseRequest("numbers and mystery").collection).toBe(true);
+    expect(parseRequest("the numbers").collection).toBe(true);
+  });
+
+  it("does not read a station identifier as a frequency", () => {
+    expect(parseRequest("V32").frequencyKHz).toBeNull();
+    expect(parseRequest("uvb-76").frequencyKHz).toBeNull();
+  });
 });
 
 describe("parseRequest", () => {

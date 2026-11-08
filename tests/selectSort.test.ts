@@ -21,7 +21,7 @@ function makeReceiver(overrides: Partial<Receiver> = {}): Receiver {
     flagged: false,
     extApi: 4,
     uptimeSeconds: 86_400,
-    freqOffsetKHz: 0,
+    freqOffsetHz: 0,
     directoryState: "active",
     url: "http://example.test:8073",
     ...overrides,

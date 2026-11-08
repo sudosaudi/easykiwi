@@ -11,6 +11,7 @@ import {
   localTimeZoneName,
   upcomingTransmissions,
   type ScheduleFile,
+  type ScheduleState,
 } from "../core/schedule";
 import type { Mode } from "../core/types";
 
@@ -79,11 +80,14 @@ function TransmissionRow({
 export function NumbersDetail({
   station,
   schedule,
+  scheduleState,
   now,
   onTuneIn,
 }: {
   station: NumbersStation;
   schedule: ScheduleFile | null;
+  /** Whether the saved schedule could be read. */
+  scheduleState: ScheduleState;
   /** The current time, so the schedule is judged against the right moment. */
   now: number;
   onTuneIn: (request: NumbersTuneRequest) => void;
@@ -200,8 +204,11 @@ export function NumbersDetail({
           </>
         ) : station.scheduleDependent ? (
           <p>
-            No transmission is scheduled for this station in the saved schedule. The schedule is
-            checked regularly, so try again later.
+            {scheduleState === "error"
+              ? "We could not read the saved schedule, so we cannot say when this station next transmits."
+              : scheduleState === "loading"
+                ? "We are reading the saved schedule."
+                : "No transmission is scheduled for this station in the saved schedule. The schedule is checked regularly, so try again later."}
           </p>
         ) : (
           <p>

@@ -16,7 +16,11 @@ import {
 } from "./core/counts";
 import { formatFrequencyKHz } from "./core/format";
 import { buildTuningUrl } from "./core/kiwiUrl";
-import { getNumbersStation, type NumbersTuneRequest } from "./core/numbers";
+import {
+  fixedTargetOf,
+  getNumbersStation,
+  type NumbersTuneRequest,
+} from "./core/numbers";
 import { parseRequest } from "./core/parse";
 import { getPreset, type Preset } from "./core/presets";
 import type { Region } from "./core/regions";
@@ -51,14 +55,32 @@ function modeChoices(suggested: Mode | null): Array<{ mode: Mode; suggested: boo
   return ordered.map((mode) => ({ mode, suggested: mode === suggested }));
 }
 
+/**
+ * The station a "listen" address points at, when it points at one we know.
+ *
+ * Returns null for every other address, and for a station that is not in
+ * the collection.
+ */
+function listenTargetFromRoute(route: Route): NumbersTuneRequest | null {
+  if (route.view !== "listen") return null;
+  const station = getNumbersStation(route.stationId);
+  if (!station) return null;
+  return { station, frequencyKHz: route.frequencyKHz, mode: route.mode };
+}
+
 export default function App() {
   const directory = useReceivers();
-  const { schedule } = useSchedule();
+  const { schedule, state: scheduleState } = useSchedule();
   const now = useNow();
 
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
   const [preset, setPreset] = useState<Preset | null>(null);
-  const [custom, setCustom] = useState<{ frequencyKHz: number; mode: Mode } | null>(null);
+  const [custom, setCustom] = useState<{
+    frequencyKHz: number;
+    mode: Mode;
+    /** A name for the request, when it is not one of our presets. */
+    title?: string;
+  } | null>(null);
   const [preferQuiet, setPreferQuiet] = useState(false);
   const [region, setRegion] = useState<Region | null>(null);
   const [searchText, setSearchText] = useState("");
@@ -66,7 +88,19 @@ export default function App() {
   const [modePrompt, setModePrompt] = useState<{
     frequencyKHz: number;
     suggestedMode: Mode | null;
+    title?: string;
   } | null>(null);
+  /**
+   * The station from the collection that is open, when one is.
+   *
+   * This is kept here rather than read from the address alone, because a
+   * choice the visitor makes must always be able to override it. Typing a
+   * new request while a collection station is open has to replace it, not
+   * be ignored.
+   */
+  const [numbersTarget, setNumbersTarget] = useState<NumbersTuneRequest | null>(() =>
+    listenTargetFromRoute(parseRoute(window.location.hash)),
+  );
   /**
    * How many receivers are on screen, and for which frequency.
    *
@@ -82,7 +116,11 @@ export default function App() {
   // The address is the only place the collection's pages live, so the back
   // button and a shared link both work.
   useEffect(() => {
-    const onHashChange = () => setRoute(parseRoute(window.location.hash));
+    const onHashChange = () => {
+      const next = parseRoute(window.location.hash);
+      setRoute(next);
+      setNumbersTarget(listenTargetFromRoute(next));
+    };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
@@ -97,27 +135,34 @@ export default function App() {
     const hash = routeHash(next);
     if (window.location.hash === hash) {
       setRoute(next);
+      setNumbersTarget(listenTargetFromRoute(next));
     } else {
       window.location.hash = hash;
     }
     window.scrollTo({ top: 0 });
   }
 
+  /**
+   * Leave the collection, so a choice of the visitor's own is not ignored.
+   *
+   * The address is cleared as well, so it never says one thing while the
+   * page shows another.
+   */
+  function leaveCollection() {
+    setNumbersTarget(null);
+    if (route.view === "listen") {
+      navigate({ view: "home" });
+    }
+  }
+
   // A Tune In from the collection: the station, and the frequency and mode
   // the source published for it.
-  const listenTarget =
-    route.view === "listen"
-      ? {
-          station: getNumbersStation(route.stationId) ?? null,
-          frequencyKHz: route.frequencyKHz,
-          mode: route.mode,
-        }
-      : null;
+  const listenTarget = numbersTarget;
 
   const frequencyKHz =
     listenTarget?.frequencyKHz ?? custom?.frequencyKHz ?? preset?.frequencyKHz ?? null;
   const mode = listenTarget?.mode ?? custom?.mode ?? preset?.mode ?? null;
-  const zoom = listenTarget ? (listenTarget.station?.zoom ?? 10) : (preset?.zoom ?? 10);
+  const zoom = listenTarget ? (listenTarget.station.zoom ?? 10) : (preset?.zoom ?? 10);
   const extension = listenTarget ? undefined : preset?.extension;
 
   // A new frequency starts again at the first group. Adjusting the state
@@ -176,6 +221,7 @@ export default function App() {
     setRegion(null);
     // A Tune In from the collection goes back to the collection.
     if (listenTarget) {
+      setNumbersTarget(null);
       navigate({ view: "numbers" });
       return;
     }
@@ -185,6 +231,23 @@ export default function App() {
   /** Open the Numbers & Mystery collection. */
   function openNumbers() {
     navigate({ view: "numbers" });
+  }
+
+  /**
+   * Go back to the start of the journey.
+   *
+   * This is a change of page rather than a new document, so the visitor does
+   * not wait for the receiver list to be fetched again.
+   */
+  function goHome() {
+    setPreset(null);
+    setCustom(null);
+    setModePrompt(null);
+    setNotice(null);
+    setPreferQuiet(false);
+    setRegion(null);
+    setNumbersTarget(null);
+    navigate({ view: "home" });
   }
 
   /** Open one station's details. */
@@ -205,6 +268,7 @@ export default function App() {
     setNotice(null);
     setPreferQuiet(false);
     setRegion(null);
+    setNumbersTarget(request);
     navigate({
       view: "listen",
       stationId: request.station.id,
@@ -214,6 +278,7 @@ export default function App() {
   }
 
   function choosePreset(next: Preset) {
+    leaveCollection();
     setPreset(next);
     setCustom(null);
     setModePrompt(null);
@@ -231,8 +296,32 @@ export default function App() {
     setNotice(null);
     setModePrompt(null);
 
+    // A request of the visitor's own always wins, even when a station from
+    // the collection is open. Otherwise the search would appear to do
+    // nothing at all.
+    leaveCollection();
+
     setPreferQuiet(parsed.preferQuiet);
     setRegion(parsed.region);
+
+    // A request that names the collection, or one of its stations.
+    if (parsed.collection) {
+      setPreset(null);
+      setCustom(null);
+
+      const station = parsed.stationId ? getNumbersStation(parsed.stationId) : undefined;
+      const fixed = station ? fixedTargetOf(station) : null;
+
+      if (station && fixed) {
+        // The station always uses the same frequency, so we can go straight
+        // to it.
+        handleNumbersTuneIn({ station, frequencyKHz: fixed.frequencyKHz, mode: fixed.mode });
+        return;
+      }
+
+      openNumbers();
+      return;
+    }
 
     if (parsed.presetId) {
       const found = getPreset(parsed.presetId);
@@ -255,7 +344,11 @@ export default function App() {
 
     if (parsed.frequencyKHz !== null) {
       if (parsed.mode) {
-        setCustom({ frequencyKHz: parsed.frequencyKHz, mode: parsed.mode });
+        setCustom({
+          frequencyKHz: parsed.frequencyKHz,
+          mode: parsed.mode,
+          title: parsed.title ?? undefined,
+        });
         setPreset(null);
         window.scrollTo({ top: 0 });
         return;
@@ -263,6 +356,7 @@ export default function App() {
       setModePrompt({
         frequencyKHz: parsed.frequencyKHz,
         suggestedMode: parsed.suggestedMode,
+        title: parsed.title ?? undefined,
       });
       setPreset(null);
       setCustom(null);
@@ -362,7 +456,17 @@ export default function App() {
   return (
     <div className="app">
       <header className="site-header">
-        <a className="brand" href="./" aria-label="EasyKiwi - back to the start">
+        <a
+          className="brand"
+          href="./"
+          aria-label="EasyKiwi - back to the start"
+          onClick={(event) => {
+            // A change of page, not a new document: the receiver list does
+            // not have to be fetched again.
+            event.preventDefault();
+            goHome();
+          }}
+        >
           <span className="brand-mark" aria-hidden="true">
             🥝
           </span>
@@ -415,6 +519,7 @@ export default function App() {
                     setCustom({
                       frequencyKHz: modePrompt.frequencyKHz,
                       mode: choice.mode,
+                      title: modePrompt.title,
                     });
                     setModePrompt(null);
                   }}
@@ -454,15 +559,18 @@ export default function App() {
         {route.view === "numbers" ? (
           <NumbersHub
             schedule={schedule}
+            scheduleState={scheduleState}
             now={now}
             onTuneIn={handleNumbersTuneIn}
             onOpenDetails={openStation}
+            onGoHome={goHome}
           />
         ) : route.view === "station" ? (
           detailStation ? (
             <NumbersDetail
               station={detailStation}
               schedule={schedule}
+              scheduleState={scheduleState}
               now={now}
               onTuneIn={handleNumbersTuneIn}
             />
@@ -500,17 +608,17 @@ export default function App() {
             />
 
             <h1 id="selection-heading">
-              {listenTarget?.station
+              {listenTarget
                 ? listenTarget.station.title
                 : selectionSummary
                   ? selectionSummary.title
-                  : formatFrequencyKHz(frequencyKHz)}
+                  : (custom?.title ?? formatFrequencyKHz(frequencyKHz))}
             </h1>
 
             <p className="chip-row">
               <span className="chip">{formatFrequencyKHz(frequencyKHz)}</span>
               <span className="chip chip-quiet">{mode?.toUpperCase()}</span>
-              {listenTarget?.station ? (
+              {listenTarget ? (
                 <span className="chip chip-quiet">{listenTarget.station.enigmaId}</span>
               ) : null}
               {preset ? <span className="chip chip-quiet">{preset.bandLabel}</span> : null}
@@ -518,7 +626,7 @@ export default function App() {
               {region ? <span className="chip chip-quiet">{region.label}</span> : null}
             </p>
 
-            {listenTarget?.station ? (
+            {listenTarget ? (
               <>
                 <p className="lede">{listenTarget.station.summary}</p>
                 <details className="explain">
@@ -530,7 +638,7 @@ export default function App() {
                         href={`#station/${listenTarget.station.id}`}
                         onClick={(event) => {
                           event.preventDefault();
-                          openStation(listenTarget.station!.id);
+                          openStation(listenTarget.station.id);
                         }}
                       >
                         More about {listenTarget.station.title}

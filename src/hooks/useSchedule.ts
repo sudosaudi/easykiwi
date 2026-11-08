@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { loadSchedule, type ScheduleFile } from "../core/schedule";
+import { loadSchedule, type ScheduleFile, type ScheduleState } from "../core/schedule";
 
 export interface ScheduleResult {
   /** The saved schedule, or null when it could not be read. */
   schedule: ScheduleFile | null;
-  /** Whether we have finished looking. */
-  state: "loading" | "ready" | "error";
+  /** Whether we have finished looking, and how it went. */
+  state: ScheduleState;
 }
 
 /**
@@ -19,7 +19,7 @@ export interface ScheduleResult {
  */
 export function useSchedule(): ScheduleResult {
   const [schedule, setSchedule] = useState<ScheduleFile | null>(null);
-  const [state, setState] = useState<ScheduleResult["state"]>("loading");
+  const [state, setState] = useState<ScheduleState>("loading");
 
   useEffect(() => {
     let current = true;

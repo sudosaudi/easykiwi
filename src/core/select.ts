@@ -27,6 +27,17 @@ export function coverageOf(receiver: Receiver, frequencyHz: number): Coverage {
 }
 
 /**
+ * How far a receiver's dial scale is off, in Hz, before we stop trusting it.
+ *
+ * The directory publishes the offset in hertz and the receiver adds it to
+ * the frequency it tunes to. A hundred hertz is a tenth of a kilohertz -
+ * far too little to miss a signal by. The real offsets in the directory are
+ * either nothing at all, or tens of kilohertz, which would put the listener
+ * on the wrong signal entirely.
+ */
+export const MAX_FREQUENCY_OFFSET_HZ = 100;
+
+/**
  * Why this receiver cannot be offered, or null when it can.
  *
  * The returned string is only used for logging and tests - the interface
@@ -38,8 +49,8 @@ export function exclusionReason(receiver: Receiver, frequencyHz: number): string
   if (receiver.flagged) return "the operator has flagged this receiver";
   if (receiver.antennaConnected === false) return "its antenna is reported as disconnected";
   if (
-    receiver.freqOffsetKHz !== null &&
-    Math.abs(receiver.freqOffsetKHz) >= 0.001
+    receiver.freqOffsetHz !== null &&
+    Math.abs(receiver.freqOffsetHz) >= MAX_FREQUENCY_OFFSET_HZ
   ) {
     return "its dial scale is offset, so a frequency would land on the wrong signal";
   }

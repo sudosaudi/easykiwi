@@ -202,27 +202,52 @@ export const PRESETS: Preset[] = [
  * These are the international band plan: LSB below 10 MHz, USB above it.
  * We use them to suggest a mode when a visitor gives us a frequency but not
  * a mode.
+ *
+ * The `metres` field is the name people actually use - "15 metres", "15m".
+ * The parser needs it, because a band name has to lead to that band's own
+ * frequency and not to some other band's.
  */
 export const AMATEUR_BANDS: Array<{
   label: string;
+  /** The band name in metres: 80, 40, 30, 20, 17, 15, 10. */
+  metres: number;
   minKHz: number;
   maxKHz: number;
   mode: Mode;
 }> = [
-  { label: "80 m", minKHz: 3500, maxKHz: 4000, mode: "lsb" },
-  { label: "40 m", minKHz: 7000, maxKHz: 7300, mode: "lsb" },
-  { label: "30 m", minKHz: 10100, maxKHz: 10150, mode: "usb" },
-  { label: "20 m", minKHz: 14000, maxKHz: 14350, mode: "usb" },
-  { label: "17 m", minKHz: 18068, maxKHz: 18168, mode: "usb" },
-  { label: "15 m", minKHz: 21000, maxKHz: 21450, mode: "usb" },
-  { label: "10 m", minKHz: 28000, maxKHz: 29700, mode: "usb" },
+  { label: "80 m", metres: 80, minKHz: 3500, maxKHz: 4000, mode: "lsb" },
+  { label: "40 m", metres: 40, minKHz: 7000, maxKHz: 7300, mode: "lsb" },
+  { label: "30 m", metres: 30, minKHz: 10100, maxKHz: 10150, mode: "lsb" },
+  { label: "20 m", metres: 20, minKHz: 14000, maxKHz: 14350, mode: "usb" },
+  { label: "17 m", metres: 17, minKHz: 18068, maxKHz: 18168, mode: "usb" },
+  { label: "15 m", metres: 15, minKHz: 21000, maxKHz: 21450, mode: "usb" },
+  { label: "10 m", metres: 10, minKHz: 28000, maxKHz: 29700, mode: "usb" },
 ];
+
+/**
+ * Where Morse code sits in an amateur band.
+ *
+ * The convention on the high-frequency bands is that CW occupies the bottom
+ * of the band. Twenty kilohertz above the bottom edge is the usual place to
+ * listen, and it is where the "Morse code on 20 m" choice sits - 14 020 kHz.
+ */
+export const CW_OFFSET_KHZ = 20;
 
 /** The amateur band a frequency belongs to, if any. */
 export function amateurBandFor(frequencyKHz: number) {
   return AMATEUR_BANDS.find(
     (band) => frequencyKHz >= band.minKHz && frequencyKHz <= band.maxKHz,
   );
+}
+
+/** The amateur band with a given name in metres, if there is one. */
+export function amateurBandByMetres(metres: number) {
+  return AMATEUR_BANDS.find((band) => band.metres === metres);
+}
+
+/** The middle of a band, in kHz. */
+export function bandCentreKHz(band: { minKHz: number; maxKHz: number }): number {
+  return Math.round((band.minKHz + band.maxKHz) / 2);
 }
 
 /** Look up a preset by id. */

@@ -29,7 +29,7 @@ function makeReceiver(overrides: Partial<Receiver> = {}): Receiver {
     flagged: false,
     extApi: 4,
     uptimeSeconds: 86_400,
-    freqOffsetKHz: 0,
+    freqOffsetHz: 0,
     directoryState: "active",
     url: "http://example.test:8073",
     ...overrides,
@@ -75,8 +75,15 @@ describe("exclusionReason", () => {
   });
 
   it("drops a receiver whose dial scale is shifted", () => {
-    const shifted = makeReceiver({ freqOffsetKHz: 45066.565 });
+    const shifted = makeReceiver({ freqOffsetHz: 45066.565 });
     expect(exclusionReason(shifted, 14_200_000)).toMatch(/offset/);
+  });
+
+  it("keeps a receiver whose dial is off by less than a tenth of a kilohertz", () => {
+    // The directory publishes the offset in hertz. A receiver that is a
+    // hundredth of a hertz out is not out at all, and used to be dropped.
+    const barely = makeReceiver({ freqOffsetHz: -0.01 });
+    expect(exclusionReason(barely, 14_200_000)).toBeNull();
   });
 
   it("drops a receiver the operator flagged", () => {

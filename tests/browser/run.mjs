@@ -173,6 +173,17 @@ async function main() {
 
   const { process: chrome, cdp } = await launchChrome({ port: 9446 });
 
+  /**
+   * Load the application as a new document.
+   *
+   * A query string is used so the address is always different from the one
+   * before, which is what makes the browser fetch the document again
+   * rather than only change the fragment.
+   */
+  async function freshLoad(fragment = "") {
+    await cdp.send("Page.navigate", { url: `${BASE}/?t=${Date.now()}${fragment}` });
+  }
+
   // ------------------------------------------------------------- interception
   // "ok"  - the directory answers with the fixture
   // "fail" - the directory is down
@@ -1197,6 +1208,121 @@ async function main() {
 
     directoryPayload = FIXTURE;
     await cdp.eval(`window.localStorage.clear(); true`);
+    // Load the document afresh. Changing only the fragment of the address
+    // does not fetch the document again, and the application would keep the
+    // list of receivers it already had.
+    await freshLoad();
+    await waitFor(cdp, `document.querySelector('#collection-heading') !== null`, 30_000);
+
+    // ------------------------------- a request of the visitor's own wins
+    /**
+     * Type a request into the search box and submit it.
+     */
+    async function search(text) {
+      await cdp.eval(`(async () => {
+        const input = document.getElementById('search-input');
+        if (!input) return 'NO INPUT';
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, ${JSON.stringify(text)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.closest('form').requestSubmit();
+        await new Promise((r) => setTimeout(r, 1200));
+        return 'submitted';
+      })()`);
+    }
+
+    /** What the selection screen is showing. */
+    async function selectionState() {
+      return JSON.parse(
+        await cdp.eval(`(() => JSON.stringify({
+          hash: location.hash,
+          heading: document.querySelector('#selection-heading')?.textContent?.trim() ?? null,
+          chips: [...document.querySelectorAll('section[aria-labelledby="selection-heading"] .chip-row .chip')].map((c) => c.textContent.trim()),
+          receiverUrl: document.querySelector('.receiver [data-receiver-url]')?.getAttribute('data-receiver-url') ?? null,
+        }))()`),
+      );
+    }
+
+    // A search made while a station from the collection is open must replace
+    // it. It used to be ignored, with no error and no change.
+    await cdp.send("Page.navigate", { url: `${BASE}/#listen/v32/7910/usb` });
+    await waitFor(cdp, `document.querySelector('#selection-heading') !== null`, 20_000);
+    const beforeSearch = await selectionState();
+    check(
+      "a station from the collection can be opened by its address",
+      beforeSearch.hash === "#listen/v32/7910/usb" &&
+        (beforeSearch.heading ?? "").includes("V32"),
+      `${beforeSearch.heading} ${beforeSearch.hash}`,
+    );
+
+    await search("40m");
+    await waitFor(cdp, `document.querySelectorAll('.receiver').length > 0`, 20_000);
+    const afterSearch = await selectionState();
+    check(
+      "a search replaces a station from the collection",
+      (afterSearch.heading ?? "").includes("40 m") &&
+        afterSearch.chips.includes("7.200 MHz") &&
+        afterSearch.hash === "",
+      `${afterSearch.heading} ${afterSearch.chips.slice(0, 2).join(" | ")} ${afterSearch.hash}`,
+    );
+    check(
+      "the receiver now on screen is tuned to the new frequency",
+      /[?&]f=7200lsb/.test(afterSearch.receiverUrl ?? ""),
+      afterSearch.receiverUrl ?? "",
+    );
+
+    // A request that names a station of the collection goes straight to it.
+    await freshLoad();
+    await waitFor(cdp, `document.querySelector('#hero-heading') !== null`, 30_000);
+    await search("the buzzer");
+    const buzzerSearch = await selectionState();
+    check(
+      "a request for a station of the collection tunes straight to it",
+      buzzerSearch.hash === "#listen/buzzer/4625/usb" &&
+        buzzerSearch.chips.includes("4.625 MHz") &&
+        buzzerSearch.chips.includes("USB"),
+      `${buzzerSearch.hash} ${buzzerSearch.chips.slice(0, 2).join(" | ")}`,
+    );
+    check(
+      "the receiver is tuned to the frequency the source published",
+      /[?&]f=4625usbz/.test(buzzerSearch.receiverUrl ?? ""),
+      buzzerSearch.receiverUrl ?? "",
+    );
+
+    // A band name has to lead to that band's own frequency.
+    await freshLoad();
+    await waitFor(cdp, `document.querySelector('#hero-heading') !== null`, 30_000);
+    await search("15m");
+    const fifteenMetres = await selectionState();
+    check(
+      "a band name leads to that band's own frequency",
+      fifteenMetres.chips.includes("21.225 MHz") &&
+        fifteenMetres.chips.includes("USB") &&
+        /[?&]f=21225usbz/.test(fifteenMetres.receiverUrl ?? ""),
+      `${fifteenMetres.heading} ${fifteenMetres.chips.slice(0, 2).join(" | ")} ${fifteenMetres.receiverUrl}`,
+    );
+
+    // ---------------------------------------- the way back to the start
+    await cdp.send("Page.navigate", { url: `${BASE}/#numbers` });
+    await waitFor(cdp, `document.querySelector('#numbers-heading') !== null`, 20_000);
+    await cdp.eval(`(() => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Back to the start'));
+      if (!button) return 'NO BUTTON';
+      button.click();
+      return 'clicked';
+    })()`);
+    await waitFor(cdp, `document.querySelector('#hero-heading') !== null`, 15_000);
+    const backFromCollection = await cdp.eval(`(() => JSON.stringify({
+      hash: location.hash,
+      hero: document.querySelector('#hero-heading')?.textContent?.trim() ?? null,
+      numbers: document.querySelector('#numbers-heading') === null,
+    }))()`);
+    check(
+      "the collection has a way back to the start",
+      backFromCollection.includes('"hero":"What would you like to listen to?"') &&
+        backFromCollection.includes('"numbers":true'),
+      backFromCollection,
+    );
 
     // ------------------------------------------------------- accessibility
     await cdp.send("Emulation.clearDeviceMetricsOverride");

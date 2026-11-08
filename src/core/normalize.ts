@@ -112,7 +112,7 @@ export function normalizeReceiver(raw: unknown): Receiver | null {
     flagged: record.flagged === true,
     extApi: extApiRaw,
     uptimeSeconds: finiteNumber(record.uptime),
-    freqOffsetKHz: finiteNumber(record.freq_offset),
+    freqOffsetHz: finiteNumber(record.freq_offset),
     directoryState: parseDirectoryState(record),
     url,
   };

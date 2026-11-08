@@ -15,6 +15,7 @@ import {
   upcomingTransmissions,
   type ScheduleFile,
   type ScheduledTransmission,
+  type ScheduleState,
 } from "../core/schedule";
 import type { Mode } from "../core/types";
 
@@ -102,12 +103,15 @@ function TransmissionRow({
 export function StationCard({
   station,
   schedule,
+  scheduleState,
   now,
   onTuneIn,
   onOpenDetails,
 }: {
   station: NumbersStation;
   schedule: ScheduleFile | null;
+  /** Whether the saved schedule could be read. */
+  scheduleState: ScheduleState;
   /** The current time, so the schedule is judged against the right moment. */
   now: number;
   onTuneIn: (request: NumbersTuneRequest) => void;
@@ -203,8 +207,11 @@ export function StationCard({
         <div className="station-next">
           <p className="station-next-label">Next transmission</p>
           <p className="muted small">
-            No transmission is scheduled in the saved schedule. The schedule is checked regularly,
-            so try again later.
+            {scheduleState === "error"
+              ? "We could not read the saved schedule, so we cannot say when this station next transmits."
+              : scheduleState === "loading"
+                ? "We are reading the saved schedule."
+                : "No transmission is scheduled in the saved schedule. The schedule is checked regularly, so try again later."}
           </p>
         </div>
       ) : (
@@ -280,22 +287,28 @@ export function StationCard({
  */
 export function NumbersHub({
   schedule,
+  scheduleState,
   now,
   onTuneIn,
   onOpenDetails,
+  onGoHome,
 }: {
   schedule: ScheduleFile | null;
+  /** Whether the saved schedule could be read. */
+  scheduleState: ScheduleState;
   /** The current time, so the schedule is judged against the right moment. */
   now: number;
   onTuneIn: (request: NumbersTuneRequest) => void;
   onOpenDetails: (stationId: string) => void;
+  /** Go back to the start of the journey. */
+  onGoHome: () => void;
 }) {
   return (
     <section className="numbers" aria-labelledby="numbers-heading">
       <p className="muted small">
-        <a href="#numbers" className="btn btn-link">
+        <button type="button" className="btn btn-link" onClick={onGoHome}>
           ← Back to the start
-        </a>
+        </button>
       </p>
 
       <h1 id="numbers-heading">Numbers &amp; Mystery</h1>
@@ -306,12 +319,21 @@ export function NumbersHub({
         we will find you a receiver to listen on.
       </p>
 
+      {scheduleState === "error" ? (
+        <p className="muted small">
+          The saved transmission schedule could not be read, so the cards below cannot say when
+          each station next transmits. The stations that always use the same frequency can still
+          be tuned in.
+        </p>
+      ) : null}
+
       <ul className="card-grid">
         {NUMBERS_STATIONS.map((station) => (
           <StationCard
             key={station.id}
             station={station}
             schedule={schedule}
+            scheduleState={scheduleState}
             now={now}
             onTuneIn={onTuneIn}
             onOpenDetails={onOpenDetails}

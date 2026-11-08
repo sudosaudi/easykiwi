@@ -28,6 +28,14 @@ import type { Mode } from "./types";
 /** The file that ships with the application. */
 export const SCHEDULE_FILE = "numbers.schedule.json";
 
+/**
+ * Whether the saved schedule could be read.
+ *
+ * "error" is not the same as "nothing is scheduled", and the interface says
+ * which one it is.
+ */
+export type ScheduleState = "loading" | "ready" | "error";
+
 /** One transmission, as the source described it. */
 export interface ScheduledTransmission {
   /** The station this belongs to, using the calendar's own key ("V32"). */

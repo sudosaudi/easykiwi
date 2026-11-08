@@ -88,8 +88,14 @@ export interface Receiver {
   extApi: number | null;
   /** Seconds the receiver has been running, when published. */
   uptimeSeconds: number | null;
-  /** The receiver's own frequency-scale offset, in kHz. */
-  freqOffsetKHz: number | null;
+  /**
+   * The receiver's own frequency-scale offset, in Hz.
+   *
+   * The directory publishes this in hertz, and it is added to the frequency
+   * the receiver tunes to. A receiver whose scale is off by more than about
+   * a tenth of a kilohertz would land on the wrong signal.
+   */
+  freqOffsetHz: number | null;
   /** What the directory says about the receiver's state. */
   directoryState: DirectoryState;
   /** Base URL of the receiver, without a trailing slash. */
